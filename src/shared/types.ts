@@ -5,6 +5,8 @@ export type WordStatus = 'pending' | 'enriching' | 'ready' | 'failed'
 export type WordKind = 'word' | 'phrase' | 'proper_noun'
 export type Register = 'neutral' | 'formal' | 'informal' | 'slang'
 export type ChineseDisplay = 'always' | 'tap' | 'never'
+/** The language of the interface. Entries keep their Chinese definitions either way. */
+export type Language = 'zh' | 'en'
 
 /** Same numbering as ts-fsrs `Rating`: 1 Again, 2 Hard, 3 Good, 4 Easy. */
 export type Grade = 1 | 2 | 3 | 4
@@ -55,6 +57,7 @@ export interface StudySettings {
 }
 
 export interface DisplaySettings {
+  language: Language
   chineseDisplay: ChineseDisplay
   autoSpeak: boolean
   voice: string
@@ -207,10 +210,24 @@ export interface EnrichStatus {
 
 // ---------- library ----------
 
+/**
+ * Where a word is in its learning, going by its cards (suspended ones left out): new while none
+ * has been studied, learning while any is in (re)learning, mastered once all are, and
+ * consolidating in between. Words without cards have no stage.
+ */
+export type WordStage = 'new' | 'learning' | 'young' | 'mature'
+export const WORD_STAGE_LABEL: Record<WordStage, string> = {
+  new: '新词',
+  learning: '学习中',
+  young: '巩固中',
+  mature: '已掌握'
+}
+
 export interface WordQuery {
   search?: string
   listId?: number | null
   status?: WordStatus | 'all'
+  stage?: WordStage | 'all'
   sort?: 'recent' | 'alpha' | 'due'
   offset?: number
   limit?: number

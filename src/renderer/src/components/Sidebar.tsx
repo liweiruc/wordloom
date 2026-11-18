@@ -1,6 +1,7 @@
 import { BookOpen, BookSearch, ChartColumn, FileUp, Pause, Play, Settings, Sun } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
-import { api } from '../lib/api'
+import { api, errorText } from '../lib/api'
+import { t } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { ProgressBar } from './ui'
 
@@ -30,14 +31,14 @@ function GenerationStatus(): React.JSX.Element | null {
     <div className="rounded-lg border border-[var(--border)] bg-surface p-3 text-xs">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-medium text-ink">
-          {enrich.paused ? '生成已暂停' : enrich.running ? '正在生成词条' : '等待生成'}
+          {enrich.paused ? t('生成已暂停') : enrich.running ? t('正在生成词条') : t('等待生成')}
         </span>
         {enrich.hasApiKey && open > 0 && (
           <button
             type="button"
             onClick={toggle}
             className="cursor-pointer rounded p-0.5 text-ink-2 hover:bg-surface-2 hover:text-ink"
-            title={enrich.paused ? '继续' : '暂停'}
+            title={enrich.paused ? t('继续') : t('暂停')}
           >
             {enrich.paused ? <Play size={14} /> : <Pause size={14} />}
           </button>
@@ -45,10 +46,10 @@ function GenerationStatus(): React.JSX.Element | null {
       </div>
       <ProgressBar value={total > 0 ? (enrich.ready + enrich.failed) / total : 0} />
       <div className="mt-1.5 text-ink-2">
-        还剩 {open} 个 · 已完成 {enrich.ready}
-        {enrich.failed > 0 && ` · 失败 ${enrich.failed}`}
+        {t('还剩 {n} 个 · 已完成 {m}', { n: open, m: enrich.ready })}
+        {enrich.failed > 0 && ` · ${t('失败 {n}', { n: enrich.failed })}`}
       </div>
-      {enrich.lastError && <div className="mt-1.5 text-bad-ink">{enrich.lastError}</div>}
+      {enrich.lastError && <div className="mt-1.5 text-bad-ink">{errorText(enrich.lastError)}</div>}
     </div>
   )
 }
@@ -62,7 +63,7 @@ export function Sidebar(): React.JSX.Element {
         </div>
         <div>
           <div className="text-[15px] leading-tight font-semibold text-ink">Wordloom</div>
-          <div className="text-[11px] text-ink-3">背单词 · 遗忘曲线</div>
+          <div className="text-[11px] text-ink-3">{t('背单词 · 遗忘曲线')}</div>
         </div>
       </div>
       <nav className="flex flex-col gap-0.5">
@@ -79,7 +80,7 @@ export function Sidebar(): React.JSX.Element {
             }
           >
             <Icon size={17} />
-            {label}
+            {t(label)}
           </NavLink>
         ))}
       </nav>

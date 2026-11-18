@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import { splitCloze } from '../../../shared/cloze'
+import { t } from '../lib/i18n'
 
 // Example sentences are set in italic wherever they appear. Only the English: the Chinese
 // translation stays upright, as Chinese type has no italic and a slanted one looks wrong.
@@ -21,7 +22,7 @@ export function ClozeSentence({
         s.blank ? (
           <span
             key={i}
-            aria-label="空格"
+            aria-label={t('空格')}
             className="mx-0.5 inline-block translate-y-[3px] border-b-2 border-ink"
             style={{ width: Math.min(200, Math.max(56, s.text.length * 13)) }}
           />

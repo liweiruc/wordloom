@@ -1,7 +1,13 @@
 import { BookOpen, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import type { WordListItem, WordQuery, WordStatus } from '../../../shared/types'
+import {
+  WORD_STAGE_LABEL,
+  type WordListItem,
+  type WordQuery,
+  type WordStage,
+  type WordStatus
+} from '../../../shared/types'
 import {
   Badge,
   Button,
@@ -14,6 +20,7 @@ import {
   TextInput
 } from '../components/ui'
 import { api } from '../lib/api'
+import { listName, t, tm } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { formatDue } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
@@ -24,12 +31,12 @@ const PAGE = 100
 const LOOKUPABLE = /^[A-Za-z][A-Za-z' .-]*$/
 
 function StatusBadge({ word }: { word: WordListItem }): React.JSX.Element | null {
-  if (word.status === 'pending') return <Badge>等待生成</Badge>
-  if (word.status === 'enriching') return <Badge tone="info">生成中</Badge>
+  if (word.status === 'pending') return <Badge>{t('等待生成')}</Badge>
+  if (word.status === 'enriching') return <Badge tone="info">{t('生成中')}</Badge>
   if (word.status === 'failed') {
     return (
-      <Badge tone="bad" title={word.error ?? undefined}>
-        生成失败
+      <Badge tone="bad" title={word.error ? tm(word.error) : undefined}>
+        {t('生成失败')}
       </Badge>
     )
   }
@@ -41,7 +48,11 @@ function Progress({ word }: { word: WordListItem }): React.JSX.Element {
   return (
     <div
       className="flex items-center gap-1"
-      title={`已学 ${word.reviewedCards} / 已掌握 ${word.matureCards} / 共 ${word.senseCount} 个义项`}
+      title={t('已学 {n} / 已掌握 {m} / 共 {k} 个义项', {
+        n: word.reviewedCards,
+        m: word.matureCards,
+        k: word.senseCount
+      })}
     >
       {Array.from({ length: word.senseCount }, (_, i) => (
         <span
@@ -66,6 +77,7 @@ export default function Library(): React.JSX.Element {
   const { enrich, refreshEnrich } = useApp()
   const [params, setParams] = useSearchParams()
   const status = (params.get('status') as WordStatus | null) ?? 'all'
+  const stage = (params.get('stage') as WordStage | null) ?? 'all'
   const listParam = params.get('list')
   const listId = listParam ? Number(listParam) : null
   const [search, setSearch] = useState('')
@@ -75,8 +87,8 @@ export default function Library(): React.JSX.Element {
 
   const lists = useAsync(() => api.lists.all(), [])
   const page = useAsync(
-    () => api.words.list({ search: query, status, listId, sort, limit }),
-    [query, status, listId, sort, limit]
+    () => api.words.list({ search: query, status, stage, listId, sort, limit }),
+    [query, status, stage, listId, sort, limit]
   )
   const { reload } = page
 
@@ -91,13 +103,24 @@ export default function Library(): React.JSX.Element {
     setParams(next, { replace: true })
     setLimit(PAGE)
   }
+  // The dropdown picks a stage; picking one clears a status filter a link came in with.
+  const setStage = (value: string): void => {
+    const next = new URLSearchParams(params)
+    next.delete('status')
+    if (value === 'all' || value === 'failed') next.delete('stage')
+    else next.set('stage', value)
+    if (value === 'failed') next.set('status', value)
+    setParams(next, { replace: true })
+    setLimit(PAGE)
+  }
+  const filtered = status !== 'all' || stage !== 'all'
 
   const data = page.data
   return (
     <Page wide>
       <PageHeader
-        title="词库"
-        description={data ? `共 ${data.total} 个词` : undefined}
+        title={t('词库')}
+        description={data ? t('共 {n} 个词', { n: data.total }) : undefined}
         actions={
           enrich && enrich.failed > 0 ? (
             <Button
@@ -107,7 +130,7 @@ export default function Library(): React.JSX.Element {
                 await refreshEnrich()
               }}
             >
-              重试 {enrich.failed} 个失败的词
+              {t('重试 {n} 个失败的词', { n: enrich.failed })}
             </Button>
           ) : undefined
         }
@@ -119,7 +142,7 @@ export default function Library(): React.JSX.Element {
           <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索单词或释义（中英文都可以）"
+            placeholder={t('搜索单词或释义（中英文都可以）')}
             className="pl-9"
           />
         </div>
@@ -128,32 +151,35 @@ export default function Library(): React.JSX.Element {
           onChange={(e) => setParam('list', e.target.value || null)}
           className="!w-48"
         >
-          <option value="">全部词表</option>
+          <option value="">{t('全部词表')}</option>
           {lists.data?.map((l) => (
             <option key={l.id} value={l.id}>
-              {l.name}（{l.words}）
+              {t('{name}（{n}）', { name: listName(l.name), n: l.words })}
             </option>
           ))}
         </Select>
         <Select
-          value={status}
-          onChange={(e) => setParam('status', e.target.value)}
+          value={status !== 'all' ? status : stage}
+          onChange={(e) => setStage(e.target.value)}
           className="!w-36"
         >
-          <option value="all">全部状态</option>
-          <option value="ready">已生成</option>
-          <option value="pending">等待生成</option>
-          <option value="enriching">生成中</option>
-          <option value="failed">生成失败</option>
+          <option value="all">{t('全部状态')}</option>
+          {(Object.keys(WORD_STAGE_LABEL) as WordStage[]).map((s) => (
+            <option key={s} value={s}>
+              {t(WORD_STAGE_LABEL[s])}
+            </option>
+          ))}
+          {/* The 今日 page links here to show the words whose generation failed. */}
+          {status === 'failed' && <option value="failed">{t('生成失败')}</option>}
         </Select>
         <Select
           value={sort}
           onChange={(e) => setSort(e.target.value as NonNullable<WordQuery['sort']>)}
           className="!w-36"
         >
-          <option value="recent">最近导入</option>
-          <option value="alpha">字母顺序</option>
-          <option value="due">下次复习</option>
+          <option value="recent">{t('最近导入')}</option>
+          <option value="alpha">{t('字母顺序')}</option>
+          <option value="due">{t('下次复习')}</option>
         </Select>
       </div>
 
@@ -163,17 +189,17 @@ export default function Library(): React.JSX.Element {
             {page.error ? (
               <span className="text-bad-ink">{page.error}</span>
             ) : (
-              <Spinner label="加载中…" />
+              <Spinner label={t('加载中…')} />
             )}
           </div>
         ) : data.items.length === 0 ? (
           <Empty
             icon={<BookOpen size={32} />}
-            title={query || status !== 'all' || listId ? '没有符合条件的词' : '词库还是空的'}
+            title={query || filtered || listId ? t('没有符合条件的词') : t('词库还是空的')}
           >
-            {!query && status === 'all' && !listId && (
+            {!query && !filtered && !listId && (
               <Link to="/import" className="text-accent-text hover:underline">
-                去导入单词
+                {t('去导入单词')}
               </Link>
             )}
             {LOOKUPABLE.test(query.trim()) && (
@@ -181,7 +207,7 @@ export default function Library(): React.JSX.Element {
                 to={`/lookup?q=${encodeURIComponent(query.trim())}`}
                 className="text-accent-text hover:underline"
               >
-                用 DeepSeek 查「{query.trim()}」
+                {t('用 DeepSeek 查「{word}」', { word: query.trim() })}
               </Link>
             )}
           </Empty>
@@ -191,12 +217,12 @@ export default function Library(): React.JSX.Element {
           >
             <thead className="border-b border-[var(--border)] text-left text-xs text-ink-2">
               <tr>
-                <th className="px-5 py-2.5 font-medium">单词</th>
-                <th className="px-3 py-2.5 font-medium">美音</th>
-                <th className="px-3 py-2.5 font-medium">首个释义</th>
-                <th className="px-3 py-2.5 font-medium">义项进度</th>
-                <th className="px-3 py-2.5 font-medium">下次复习</th>
-                <th className="px-5 py-2.5 font-medium">状态</th>
+                <th className="px-5 py-2.5 font-medium">{t('单词')}</th>
+                <th className="px-3 py-2.5 font-medium">{t('美音')}</th>
+                <th className="px-3 py-2.5 font-medium">{t('首个释义')}</th>
+                <th className="px-3 py-2.5 font-medium">{t('义项进度')}</th>
+                <th className="px-3 py-2.5 font-medium">{t('下次复习')}</th>
+                <th className="px-5 py-2.5 font-medium">{t('状态')}</th>
               </tr>
             </thead>
             <tbody>
@@ -214,7 +240,7 @@ export default function Library(): React.JSX.Element {
                   >
                     {w.firstDef ??
                       (w.status === 'failed' ? (
-                        <span className="text-bad-ink">{w.error}</span>
+                        <span className="text-bad-ink">{w.error && tm(w.error)}</span>
                       ) : (
                         ''
                       ))}
@@ -237,7 +263,7 @@ export default function Library(): React.JSX.Element {
       {data && data.items.length < data.total && (
         <div className="mt-4 flex justify-center">
           <Button onClick={() => setLimit((n) => n + PAGE)} busy={page.loading}>
-            再加载 {Math.min(PAGE, data.total - data.items.length)} 个
+            {t('再加载 {n} 个', { n: Math.min(PAGE, data.total - data.items.length) })}
           </Button>
         </div>
       )}

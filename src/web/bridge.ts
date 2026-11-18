@@ -1,5 +1,6 @@
 import { registerSW } from 'virtual:pwa-register'
 import { API_METHODS, EVENT_CHANNELS, type WordloomApi, type WordloomEvents } from '../shared/api'
+import { t, tm } from '../renderer/src/lib/i18n'
 import type { CallMessage, WorkerMessage } from './protocol'
 
 // Plays the part of Electron's preload (src/preload/index.ts) in the web app: window.api has
@@ -24,7 +25,7 @@ worker.addEventListener('message', (e: MessageEvent<WorkerMessage>) => {
   } else if (message.type === 'reload') {
     location.reload()
   } else {
-    showNotice(message.message, { cover: true })
+    showNotice(tm(message.message), { cover: true })
   }
 })
 
@@ -66,8 +67,8 @@ void navigator.storage?.persist?.()
 // A new version is only offered, never loaded on its own, so it cannot cut into a study round.
 const updateServiceWorker = registerSW({
   onNeedRefresh() {
-    showNotice('Wordloom 有新版本。', {
-      action: { label: '重新加载', run: () => void updateServiceWorker(true) }
+    showNotice(t('Wordloom 有新版本。'), {
+      action: { label: t('重新加载'), run: () => void updateServiceWorker(true) }
     })
   }
 })

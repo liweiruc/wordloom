@@ -17,6 +17,7 @@ import { SenseBody } from '../components/SenseBody'
 import { SpeakButton } from '../components/SpeakButton'
 import { Badge, Button, Notice, Page, Panel, Select, Spinner, TextInput } from '../components/ui'
 import { api, errorText } from '../lib/api'
+import { listName, t, tm } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { formatDateTime, formatDays, formatDue, percent } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
@@ -101,42 +102,42 @@ function SenseEditor({
         >
           {REGISTERS.map((r) => (
             <option key={r} value={r}>
-              {REGISTER_LABEL[r]}
+              {t(REGISTER_LABEL[r])}
             </option>
           ))}
         </Select>
       </div>
       <label className="text-xs text-ink-2">
-        英文释义（不能出现这个词本身）
+        {t('英文释义（不能出现这个词本身）')}
         <TextArea value={defEn} onChange={(e) => setDefEn(e.target.value)} />
       </label>
       <label className="text-xs text-ink-2">
-        中文释义
+        {t('中文释义')}
         <TextInput value={defZh} onChange={(e) => setDefZh(e.target.value)} />
       </label>
       <label className="text-xs text-ink-2">
-        近义词（英文，用逗号分隔；没有就留空，不能出现这个词本身）
+        {t('近义词（英文，用逗号分隔；没有就留空，不能出现这个词本身）')}
         <TextInput value={synonyms} onChange={(e) => setSynonyms(e.target.value)} />
       </label>
       <label className="text-xs text-ink-2">
-        例句
+        {t('例句')}
         <TextArea value={exampleEn} onChange={(e) => setExampleEn(e.target.value)} />
       </label>
       <label className="text-xs text-ink-2">
-        例句翻译
+        {t('例句翻译')}
         <TextArea value={exampleZh} onChange={(e) => setExampleZh(e.target.value)} />
       </label>
       <label className="text-xs text-ink-2">
-        挖空内容（例句里这个词的原样写法；被隔开的短语用 | 分隔，如 ripped | off）
+        {t('挖空内容（例句里这个词的原样写法；被隔开的短语用 | 分隔，如 ripped | off）')}
         <TextInput value={cloze} onChange={(e) => setCloze(e.target.value)} />
       </label>
       <div className="rounded-lg bg-surface-2 px-4 py-3 text-[15px]">
-        <span className="mr-2 text-xs text-ink-3">预览</span>
+        <span className="mr-2 text-xs text-ink-3">{t('预览')}</span>
         <ClozeSentence sentence={exampleEn} cloze={parts} />
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>
-          取消
+          {t('取消')}
         </Button>
         <Button
           variant="primary"
@@ -159,7 +160,7 @@ function SenseEditor({
             }
           }}
         >
-          保存
+          {t('保存')}
         </Button>
       </div>
     </div>
@@ -170,15 +171,15 @@ function CardFacts({ sense }: { sense: SenseView }): React.JSX.Element | null {
   const card = sense.card
   if (!card) return null
   const facts: [string, string][] = [
-    ['状态', card.suspended ? '已暂停' : CARD_STATE_LABEL[card.state]]
+    [t('状态'), card.suspended ? t('已暂停') : t(CARD_STATE_LABEL[card.state])]
   ]
   if (card.state !== 0) {
-    facts.push(['下次复习', formatDue(card.due)])
-    facts.push(['稳定度', formatDays(card.stability)])
-    facts.push(['难度', card.difficulty.toFixed(1)])
-    facts.push(['当前回忆率', percent(card.retrievability)])
-    facts.push(['复习', `${card.reps} 次`])
-    facts.push(['遗忘', `${card.lapses} 次`])
+    facts.push([t('下次复习'), formatDue(card.due)])
+    facts.push([t('稳定度'), formatDays(card.stability)])
+    facts.push([t('难度'), card.difficulty.toFixed(1)])
+    facts.push([t('当前回忆率'), percent(card.retrievability)])
+    facts.push([t('复习'), t('{n} 次', { n: card.reps })])
+    facts.push([t('遗忘'), t('{n} 次', { n: card.lapses })])
   }
   return (
     <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-[var(--border)] pt-3 text-xs text-ink-2 tabular">
@@ -237,7 +238,7 @@ export default function WordDetail(): React.JSX.Element {
         {detail.error ? (
           <div className="text-bad-ink">{detail.error}</div>
         ) : (
-          <Spinner label="加载中…" />
+          <Spinner label={t('加载中…')} />
         )}
       </Page>
     )
@@ -253,7 +254,7 @@ export default function WordDetail(): React.JSX.Element {
         onClick={() => navigate(-1)}
         className="mb-4 inline-flex cursor-pointer items-center gap-1 text-sm text-ink-2 hover:text-ink"
       >
-        <ArrowLeft size={15} /> 返回
+        <ArrowLeft size={15} /> {t('返回')}
       </button>
 
       <div className="mb-6 flex items-start justify-between gap-6">
@@ -263,7 +264,7 @@ export default function WordDetail(): React.JSX.Element {
               word={word}
               onCancel={() => setEditHead(false)}
               onSave={async (patch) => {
-                await apply(() => api.words.update(word.id, patch), '已保存')
+                await apply(() => api.words.update(word.id, patch), t('已保存'))
                 setEditHead(false)
               }}
             />
@@ -274,7 +275,7 @@ export default function WordDetail(): React.JSX.Element {
                 <SpeakButton text={word.headword} size={20} />
                 <button
                   type="button"
-                  title="编辑词头和音标"
+                  title={t('编辑词头和音标')}
                   onClick={() => setEditHead(true)}
                   className="cursor-pointer rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
                 >
@@ -282,16 +283,18 @@ export default function WordDetail(): React.JSX.Element {
                 </button>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-4 text-[15px] text-ink-2">
-                {word.ipaUk && <span>英 {word.ipaUk}</span>}
-                {word.ipaUs && <span>美 {word.ipaUs}</span>}
+                {word.ipaUk && <span>{t('英 {ipa}', { ipa: word.ipaUk })}</span>}
+                {word.ipaUs && <span>{t('美 {ipa}', { ipa: word.ipaUs })}</span>}
                 {word.variants.length > 0 && (
-                  <span className="text-sm">也写作 {word.variants.join('、')}</span>
+                  <span className="text-sm">
+                    {t('也写作 {words}', { words: word.variants.join(t('、')) })}
+                  </span>
                 )}
               </div>
               {word.lists.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {word.lists.map((l) => (
-                    <Badge key={l.id}>{l.name}</Badge>
+                    <Badge key={l.id}>{listName(l.name)}</Badge>
                   ))}
                 </div>
               )}
@@ -302,26 +305,30 @@ export default function WordDetail(): React.JSX.Element {
           <Button
             icon={<RefreshCw size={15} />}
             disabled={generating}
-            onClick={() => apply(() => api.words.regenerate(word.id), '已加入生成队列')}
-            title="重新生成尚未学过的义项；学过或手动改过的义项会保留"
+            onClick={() => apply(() => api.words.regenerate(word.id), t('已加入生成队列'))}
+            title={t('重新生成尚未学过的义项；学过或手动改过的义项会保留')}
           >
-            重新生成
+            {t('重新生成')}
           </Button>
           <Button
             variant="danger"
             icon={<Trash size={15} />}
             onClick={async () => {
-              if (!window.confirm(`删除「${word.headword}」以及它所有的复习记录？`)) return
+              if (
+                !window.confirm(t('删除「{word}」以及它所有的复习记录？', { word: word.headword }))
+              ) {
+                return
+              }
               try {
                 await api.words.remove(word.id)
-                toast('已删除')
+                toast(t('已删除'))
                 navigate('/library')
               } catch (err) {
                 toast(errorText(err), 'error')
               }
             }}
           >
-            删除
+            {t('删除')}
           </Button>
         </div>
       </div>
@@ -329,13 +336,13 @@ export default function WordDetail(): React.JSX.Element {
       {generating && (
         <div className="mb-5">
           <Notice tone="info" icon={<Spinner />}>
-            {word.status === 'enriching' ? '正在生成词条…' : '排队等待生成。'}
+            {word.status === 'enriching' ? t('正在生成词条…') : t('排队等待生成。')}
           </Notice>
         </div>
       )}
       {word.status === 'failed' && (
         <div className="mb-5">
-          <Notice tone="bad">生成失败：{word.error}</Notice>
+          <Notice tone="bad">{t('生成失败：{error}', { error: tm(word.error ?? '') })}</Notice>
         </div>
       )}
 
@@ -350,7 +357,7 @@ export default function WordDetail(): React.JSX.Element {
                   try {
                     detail.setData(await api.words.updateSense(sense.id, patch))
                     setEditing(null)
-                    toast('已保存')
+                    toast(t('已保存'))
                   } catch (err) {
                     toast(errorText(err), 'error')
                   }
@@ -363,9 +370,9 @@ export default function WordDetail(): React.JSX.Element {
                     <span className="text-xs text-ink-3">#{i + 1}</span>
                     <Badge>{sense.pos}</Badge>
                     {sense.register !== 'neutral' && (
-                      <Badge tone="info">{REGISTER_LABEL[sense.register]}</Badge>
+                      <Badge tone="info">{t(REGISTER_LABEL[sense.register])}</Badge>
                     )}
-                    {sense.userEdited && <Badge tone="accent">已手动修改</Badge>}
+                    {sense.userEdited && <Badge tone="accent">{t('已手动修改')}</Badge>}
                   </div>
                   <div className="flex gap-1">
                     <Button
@@ -374,7 +381,7 @@ export default function WordDetail(): React.JSX.Element {
                       icon={<Pencil size={13} />}
                       onClick={() => setEditing(sense.id)}
                     >
-                      编辑
+                      {t('编辑')}
                     </Button>
                     {sense.card && (
                       <Button
@@ -387,7 +394,7 @@ export default function WordDetail(): React.JSX.Element {
                           )
                         }
                       >
-                        {sense.card.suspended ? '恢复' : '暂停'}
+                        {sense.card.suspended ? t('恢复') : t('暂停')}
                       </Button>
                     )}
                     <Button
@@ -395,11 +402,11 @@ export default function WordDetail(): React.JSX.Element {
                       variant="ghost"
                       icon={<Trash size={13} />}
                       onClick={() => {
-                        if (window.confirm('删除这个义项以及它的复习记录？'))
+                        if (window.confirm(t('删除这个义项以及它的复习记录？')))
                           void apply(() => api.words.deleteSense(sense.id))
                       }}
                     >
-                      删除
+                      {t('删除')}
                     </Button>
                   </div>
                 </div>
@@ -419,8 +426,10 @@ export default function WordDetail(): React.JSX.Element {
       {word.senses.some((s) => s.card && s.card.reps > 0) && (
         <Panel
           className="mt-6"
-          title="遗忘曲线"
-          subtitle="复习后回忆率回到 100%，之后沿着这张卡自己的曲线下降；降到目标记忆率附近时安排下一次复习"
+          title={t('遗忘曲线')}
+          subtitle={t(
+            '复习后回忆率回到 100%，之后沿着这张卡自己的曲线下降；降到目标记忆率附近时安排下一次复习'
+          )}
           actions={
             <Select
               value={curveCard ?? ''}
@@ -431,7 +440,7 @@ export default function WordDetail(): React.JSX.Element {
                 .filter((s) => s.card && s.card.reps > 0)
                 .map((s) => (
                   <option key={s.id} value={s.card!.id}>
-                    义项 #{senseOrd.get(s.id)} · {s.pos}
+                    {t('义项 #{n} · {pos}', { n: senseOrd.get(s.id) ?? '?', pos: s.pos })}
                   </option>
                 ))}
             </Select>
@@ -442,16 +451,16 @@ export default function WordDetail(): React.JSX.Element {
       )}
 
       {word.logs.length > 0 && (
-        <Panel className="mt-6" title="复习记录" padded={false}>
+        <Panel className="mt-6" title={t('复习记录')} padded={false}>
           <table className="mt-2 w-full text-sm tabular">
             <thead className="text-left text-xs text-ink-2">
               <tr>
-                <th className="px-5 py-2 font-medium">时间</th>
-                <th className="px-3 py-2 font-medium">义项</th>
-                <th className="px-3 py-2 font-medium">作答</th>
-                <th className="px-3 py-2 font-medium">判定</th>
-                <th className="px-3 py-2 font-medium">评分</th>
-                <th className="px-5 py-2 font-medium">间隔</th>
+                <th className="px-5 py-2 font-medium">{t('时间')}</th>
+                <th className="px-3 py-2 font-medium">{t('义项')}</th>
+                <th className="px-3 py-2 font-medium">{t('作答')}</th>
+                <th className="px-3 py-2 font-medium">{t('判定')}</th>
+                <th className="px-3 py-2 font-medium">{t('评分')}</th>
+                <th className="px-5 py-2 font-medium">{t('间隔')}</th>
               </tr>
             </thead>
             <tbody>
@@ -460,10 +469,12 @@ export default function WordDetail(): React.JSX.Element {
                   <td className="px-5 py-1.5 text-ink-2">{formatDateTime(log.reviewedAt)}</td>
                   <td className="px-3 py-1.5">#{senseOrd.get(log.senseId) ?? '?'}</td>
                   <td className="px-3 py-1.5 font-mono">{log.answer || '—'}</td>
-                  <td className="px-3 py-1.5">{OUTCOME_LABEL[log.outcome] ?? log.outcome}</td>
-                  <td className="px-3 py-1.5">{GRADE_LABEL[log.rating]}</td>
+                  <td className="px-3 py-1.5">
+                    {OUTCOME_LABEL[log.outcome] ? t(OUTCOME_LABEL[log.outcome]) : log.outcome}
+                  </td>
+                  <td className="px-3 py-1.5">{t(GRADE_LABEL[log.rating])}</td>
                   <td className="px-5 py-1.5 text-ink-2">
-                    {log.scheduledDays > 0 ? `${log.scheduledDays} 天` : '当天'}
+                    {log.scheduledDays > 0 ? t('{n} 天', { n: log.scheduledDays }) : t('当天')}
                   </td>
                 </tr>
               ))}
@@ -495,15 +506,23 @@ function HeadEditor({
         className="!h-11 !text-2xl font-semibold"
       />
       <div className="flex gap-2">
-        <TextInput value={ipaUk} onChange={(e) => setIpaUk(e.target.value)} placeholder="英音" />
-        <TextInput value={ipaUs} onChange={(e) => setIpaUs(e.target.value)} placeholder="美音" />
+        <TextInput
+          value={ipaUk}
+          onChange={(e) => setIpaUk(e.target.value)}
+          placeholder={t('英音')}
+        />
+        <TextInput
+          value={ipaUs}
+          onChange={(e) => setIpaUs(e.target.value)}
+          placeholder={t('美音')}
+        />
       </div>
       <div className="flex gap-2">
         <Button variant="primary" size="sm" onClick={() => onSave({ headword, ipaUk, ipaUs })}>
-          保存
+          {t('保存')}
         </Button>
         <Button variant="ghost" size="sm" onClick={onCancel}>
-          取消
+          {t('取消')}
         </Button>
       </div>
     </div>

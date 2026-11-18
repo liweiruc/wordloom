@@ -13,10 +13,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import {
   GRADE_LABEL,
   GRADES,
+  REGISTER_LABEL,
   type AnswerResult,
   type DisplaySettings,
   type Grade,
-  type Register,
   type SessionSummary,
   type StudyCardContent,
   type StudyProgress,
@@ -29,23 +29,18 @@ import { SpeakButton } from '../components/SpeakButton'
 import { Synonyms } from '../components/Synonyms'
 import { Badge, Button, Kbd, Spinner } from '../components/ui'
 import { api, errorText } from '../lib/api'
+import { t, tm } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { diffChars } from '../lib/diff'
 import { formatDuration, percent } from '../lib/format'
 import { speak } from '../lib/speech'
 
 const FALLBACK_DISPLAY: DisplaySettings = {
+  language: 'zh',
   chineseDisplay: 'tap',
   autoSpeak: true,
   voice: '',
   speechRate: 0.9
-}
-
-const REGISTER_LABEL: Record<Register, string> = {
-  neutral: '',
-  formal: '正式',
-  informal: '非正式',
-  slang: '俚语'
 }
 
 const GRADE_STYLE: Record<Grade, string> = {
@@ -76,7 +71,7 @@ function SenseLabels({ card }: { card: StudyCardContent }): React.JSX.Element {
   return (
     <div className="flex items-center gap-2">
       <Badge>{card.pos}</Badge>
-      {REGISTER_LABEL[card.register] && <Badge tone="info">{REGISTER_LABEL[card.register]}</Badge>}
+      {card.register !== 'neutral' && <Badge tone="info">{t(REGISTER_LABEL[card.register])}</Badge>}
     </div>
   )
 }
@@ -95,7 +90,7 @@ function OtherSenses({
     <details className="group mt-4 rounded-xl border border-[var(--border)] bg-surface px-5 py-3">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-ink-2 select-none">
         <ChevronDown size={16} className="transition group-open:rotate-180" />
-        {label}（{card.otherSenses.length}）
+        {t('{name}（{n}）', { name: label, n: card.otherSenses.length })}
       </summary>
       <ul className="mt-3 flex flex-col gap-2.5 pb-1">
         {card.otherSenses.map((s, i) => (
@@ -116,8 +111,8 @@ function OtherSenses({
 function Ipa({ card }: { card: StudyCardContent }): React.JSX.Element {
   return (
     <span className="flex gap-4 text-ink-2">
-      {card.ipaUk && <span>英 {card.ipaUk}</span>}
-      {card.ipaUs && <span>美 {card.ipaUs}</span>}
+      {card.ipaUk && <span>{t('英 {ipa}', { ipa: card.ipaUk })}</span>}
+      {card.ipaUs && <span>{t('美 {ipa}', { ipa: card.ipaUs })}</span>}
     </span>
   )
 }
@@ -157,7 +152,7 @@ function IntroCard({
 
   return (
     <div className="animate-fade-in">
-      <Badge tone="accent">{card.firstSenseOfWord ? '新词' : '新义项'}</Badge>
+      <Badge tone="accent">{card.firstSenseOfWord ? t('新词') : t('新义项')}</Badge>
       <div className="mt-3 flex items-center gap-3">
         <h1 className="text-5xl font-semibold tracking-tight">{card.headword}</h1>
         <SpeakButton text={card.headword} size={22} />
@@ -181,15 +176,15 @@ function IntroCard({
         </Chinese>
       </div>
 
-      <OtherSenses card={card} display={display} label="这个词的其他义项，之后会单独学" />
+      <OtherSenses card={card} display={display} label={t('这个词的其他义项，之后会单独学')} />
 
       <div className="mt-8 flex items-center justify-between">
         <Button size="lg" variant="ghost" onClick={onKnown}>
-          我已经会了
+          {t('我已经会了')}
           <Kbd>K</Kbd>
         </Button>
         <Button size="lg" variant="primary" onClick={onContinue}>
-          记住了，开始测试
+          {t('记住了，开始测试')}
           <Kbd>Enter</Kbd>
         </Button>
       </div>
@@ -205,7 +200,7 @@ function Verdict({ result, input }: { result: AnswerResult; input: string }): Re
     return (
       <div className="flex items-center gap-2 rounded-lg bg-good-bg px-4 py-3 text-good-ink">
         <CircleCheck size={20} />
-        <span className="font-medium">正确</span>
+        <span className="font-medium">{t('正确')}</span>
         <span className="text-lg font-semibold">{result.expected}</span>
       </div>
     )
@@ -214,7 +209,7 @@ function Verdict({ result, input }: { result: AnswerResult; input: string }): Re
     return (
       <div className="flex items-center gap-2 rounded-lg bg-bad-bg px-4 py-3 text-bad-ink">
         <CircleX size={20} />
-        <span className="font-medium">答案是</span>
+        <span className="font-medium">{t('答案是')}</span>
         <span className="text-lg font-semibold">{result.expected}</span>
       </div>
     )
@@ -223,10 +218,10 @@ function Verdict({ result, input }: { result: AnswerResult; input: string }): Re
   const diff = diffChars(typed, result.expected)
   const title =
     result.outcome === 'typo'
-      ? '拼写差一点'
+      ? t('拼写差一点')
       : result.outcome === 'wrong_form'
-        ? '词形不对'
-        : '答错了'
+        ? t('词形不对')
+        : t('答错了')
   return (
     <div
       className={`rounded-lg px-4 py-3 ${near ? 'bg-warn-bg text-warn-ink' : 'bg-bad-bg text-bad-ink'}`}
@@ -235,11 +230,11 @@ function Verdict({ result, input }: { result: AnswerResult; input: string }): Re
         {near ? <TriangleAlert size={20} /> : <CircleX size={20} />}
         {title}
         {result.outcome === 'wrong_form' && (
-          <span className="font-normal">：句子里需要这个形式</span>
+          <span className="font-normal">{t('：句子里需要这个形式')}</span>
         )}
       </div>
-      <div className="mt-2 grid grid-cols-[72px_1fr] gap-y-1 text-[15px]">
-        <span className="opacity-80">你的答案</span>
+      <div className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[15px]">
+        <span className="opacity-80">{t('你的答案')}</span>
         <span className="font-mono text-lg">
           {diff.given.map((c, i) => (
             <span key={i} className={c.ok ? '' : 'underline decoration-2 underline-offset-4'}>
@@ -247,7 +242,7 @@ function Verdict({ result, input }: { result: AnswerResult; input: string }): Re
             </span>
           ))}
         </span>
-        <span className="opacity-80">正确答案</span>
+        <span className="opacity-80">{t('正确答案')}</span>
         <span className="font-mono text-lg font-semibold">
           {diff.expected.map((c, i) => (
             <span key={i} className={c.ok ? '' : 'rounded bg-[var(--surface)] px-px'}>
@@ -281,13 +276,13 @@ function RatingBar({
             }`}
           >
             <span className="text-[15px] font-semibold">
-              {GRADE_LABEL[g]}
+              {t(GRADE_LABEL[g])}
               <span className="ml-1.5 text-xs font-normal opacity-70">{g}</span>
             </span>
-            <span className="text-xs opacity-80">{result.intervals[g]}</span>
+            <span className="text-xs opacity-80">{tm(result.intervals[g])}</span>
             {suggested && (
               <span className="absolute -top-2.5 rounded-full bg-ink px-2 text-[11px] leading-5 text-page">
-                建议 · Enter
+                {t('建议 · Enter')}
               </span>
             )}
           </button>
@@ -387,7 +382,7 @@ function ClozeCard({
       <div className="flex items-center justify-between">
         <SenseLabels card={card} />
         <span className="text-xs text-ink-3">
-          {words > 1 ? `填入 ${words} 个词` : '填入缺少的词'}
+          {words > 1 ? t('填入 {n} 个词', { n: words }) : t('填入缺少的词')}
         </span>
       </div>
 
@@ -429,8 +424,8 @@ function ClozeCard({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            placeholder="输入单词，按 Enter 提交"
-            aria-label="答案"
+            placeholder={t('输入单词，按 Enter 提交')}
+            aria-label={t('答案')}
             // Same size as the definition above. "!" because the unlayered font reset in
             // styles.css would otherwise override text-*.
             className={`mt-6 h-14 w-full rounded-xl border-2 border-[var(--border)] bg-surface px-5 text-center text-[21px]! outline-none focus:border-accent ${shake ? 'animate-shake' : ''}`}
@@ -447,15 +442,15 @@ function ClozeCard({
               disabled={hints >= 2}
               icon={<Lightbulb size={16} />}
             >
-              {hints === 0 ? '提示：中文' : hints === 1 ? '提示：首字母' : '没有更多提示'}
+              {hints === 0 ? t('提示：中文') : hints === 1 ? t('提示：首字母') : t('没有更多提示')}
               <Kbd>Ctrl+H</Kbd>
             </Button>
             <Button variant="ghost" onClick={() => void submit(true)}>
-              不知道
+              {t('不知道')}
               <Kbd>Ctrl+G</Kbd>
             </Button>
             <Button variant="primary" onClick={() => void submit(false)} busy={submitting}>
-              提交
+              {t('提交')}
               <Kbd>Enter</Kbd>
             </Button>
           </div>
@@ -476,11 +471,11 @@ function ClozeCard({
               {card.defZh}
             </Chinese>
           </div>
-          <OtherSenses card={card} display={display} label="这个词的其他义项" />
+          <OtherSenses card={card} display={display} label={t('这个词的其他义项')} />
           <div className="mt-2">
             <RatingBar result={result} onRate={onRate} />
             <p className="mt-3 text-center text-xs text-ink-3">
-              按 1–4 选择评分，P 朗读，Ctrl+Z 撤销上一张
+              {t('按 1–4 选择评分，P 朗读，Ctrl+Z 撤销上一张')}
             </p>
           </div>
         </div>
@@ -505,15 +500,15 @@ function DoneCard({
     <div className="animate-fade-in text-center">
       <PartyPopper size={44} className="mx-auto text-accent-text" />
       <h1 className="mt-4 text-3xl font-semibold">
-        {summary.reviewed > 0 ? '这一轮完成了' : '现在没有要学的卡片'}
+        {summary.reviewed > 0 ? t('这一轮完成了') : t('现在没有要学的卡片')}
       </h1>
       {summary.reviewed > 0 && (
         <div className="mx-auto mt-8 grid max-w-xl grid-cols-4 gap-3">
           {[
-            ['复习', summary.reviewed],
-            ['正确率', percent(accuracy)],
-            ['新学', summary.newLearned],
-            ['用时', formatDuration(summary.durationMs)]
+            [t('复习'), summary.reviewed],
+            [t('正确率'), percent(accuracy)],
+            [t('新学'), summary.newLearned],
+            [t('用时'), formatDuration(summary.durationMs)]
           ].map(([label, value]) => (
             <div
               key={label}
@@ -527,12 +522,14 @@ function DoneCard({
       )}
       {summary.learningLater > 0 && (
         <p className="mt-6 text-sm text-ink-2">
-          还有 {summary.learningLater} 张学习中的卡片稍后到期，过一会儿再来学一轮。
+          {t('还有 {n} 张学习中的卡片稍后到期，过一会儿再来学一轮。', {
+            n: summary.learningLater
+          })}
         </p>
       )}
       {summary.troubleWords.length > 0 && (
         <div className="mx-auto mt-6 max-w-xl text-left">
-          <div className="mb-2 text-sm text-ink-2">这些词这次答错了，多留意：</div>
+          <div className="mb-2 text-sm text-ink-2">{t('这些词这次答错了，多留意：')}</div>
           <div className="flex flex-wrap gap-2">
             {summary.troubleWords.map((w) => (
               <Link
@@ -548,10 +545,10 @@ function DoneCard({
       )}
       <div className="mt-10 flex justify-center gap-3">
         <Button size="lg" onClick={onAgain}>
-          再看看有没有要学的
+          {t('再看看有没有要学的')}
         </Button>
         <Button size="lg" variant="primary" onClick={onExit}>
-          返回复习
+          {t('返回复习')}
         </Button>
       </div>
     </div>
@@ -569,10 +566,10 @@ function ProgressHeader({ progress }: { progress: StudyProgress }): React.JSX.El
         />
       </div>
       <div className="flex gap-3 text-xs text-ink-2 tabular">
-        <span>新 {progress.newLeft}</span>
-        <span>复习 {progress.reviewLeft}</span>
-        <span>学习中 {progress.learningLeft}</span>
-        <span className="text-ink-3">已完成 {progress.done}</span>
+        <span>{t('新 {n}', { n: progress.newLeft })}</span>
+        <span>{t('复习 {n}', { n: progress.reviewLeft })}</span>
+        <span>{t('学习中 {n}', { n: progress.learningLeft })}</span>
+        <span className="text-ink-3">{t('已完成 {n}', { n: progress.done })}</span>
       </div>
     </div>
   )
@@ -636,7 +633,7 @@ export default function Study(): React.JSX.Element {
   else if (!step)
     body = (
       <div className="flex justify-center">
-        <Spinner label="正在准备今天的卡片…" />
+        <Spinner label={t('正在准备今天的卡片…')} />
       </div>
     )
   else if (step.kind === 'intro') {
@@ -674,7 +671,7 @@ export default function Study(): React.JSX.Element {
     <div className="flex h-full flex-col bg-page">
       <header className="flex items-center gap-4 border-b border-[var(--border)] bg-surface px-5 py-2.5">
         <Button variant="ghost" size="sm" icon={<X size={15} />} onClick={() => void exit()}>
-          结束
+          {t('结束')}
           <Kbd>Esc</Kbd>
         </Button>
         {step && step.kind !== 'done' ? (
@@ -684,7 +681,7 @@ export default function Study(): React.JSX.Element {
         )}
         {step?.canUndo && (
           <Button variant="ghost" size="sm" icon={<Undo2 size={15} />} onClick={undo}>
-            撤销
+            {t('撤销')}
             <Kbd>Ctrl+Z</Kbd>
           </Button>
         )}

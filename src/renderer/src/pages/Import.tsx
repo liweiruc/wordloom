@@ -27,6 +27,7 @@ import {
   TextInput
 } from '../components/ui'
 import { api, errorText, events } from '../lib/api'
+import { listName as shownListName, t, tm, tn } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 
 const FORMAT_LABEL: Record<ImportFormat, string> = {
@@ -84,11 +85,22 @@ const hasProblems = (r: Row): boolean => !r.libraryEntry && Boolean(r.fileEntry?
 // to 生词本, next to the looked-up ones.
 const PASTED = '粘贴的文本'
 
+// What a pasted list can look like; the same in either language.
+const PASTE_SAMPLE = 'abandon\ngive up\nwrinkle  [ˈrɪŋk(ə)l]  n. 皱纹' // i18n-ignore
+
+const sourceName = (name: string): string => (name === PASTED ? t(PASTED) : name)
+
+// The list name field shows 生词本 in the interface's language; it is saved under its own name.
 function defaultListName(sources: ImportSource[]): string {
   const first = sources[0]?.name ?? ''
-  if (first === PASTED) return DEFAULT_LIST_NAME
-  return first.replace(/\.[^.]+$/, '') || `导入 ${new Date().toLocaleDateString()}`
+  if (first === PASTED) return shownListName(DEFAULT_LIST_NAME)
+  return (
+    first.replace(/\.[^.]+$/, '') || t('导入 {date}', { date: new Date().toLocaleDateString() })
+  )
 }
+
+const savedListName = (name: string): string =>
+  name.trim() === shownListName(DEFAULT_LIST_NAME) ? DEFAULT_LIST_NAME : name
 
 const TEXT_FILE = /\.(txt|md|csv|tsv|text|json)$/i
 
@@ -96,7 +108,7 @@ const TEXT_FILE = /\.(txt|md|csv|tsv|text|json)$/i
 // before they go to the main process (or the web app's worker) as text.
 async function readFiles(files: File[]): Promise<ImportSource[]> {
   const usable = files.filter((f) => TEXT_FILE.test(f.name))
-  if (usable.length === 0) throw new Error('只支持 .txt / .md / .csv / .json 文本文件。')
+  if (usable.length === 0) throw new Error(t('只支持 .txt / .md / .csv / .json 文本文件。'))
   return Promise.all(
     usable.map(async (f) => ({
       name: f.name,
@@ -107,18 +119,24 @@ async function readFiles(files: File[]): Promise<ImportSource[]> {
 
 // Words saved with the file's entries can be studied already; this is about the rest.
 function generationNote(result: CommitResult, hasApiKey: boolean): string {
-  const rest = result.filled > 0 ? `其余 ${result.queued} 个词的` : ''
+  if (result.filled > 0) {
+    return hasApiKey
+      ? t('其余 {n} 个词的词条正在后台生成，左下角可以看进度；生成好的词马上就能开始学。', {
+          n: result.queued
+        })
+      : t('填写 DeepSeek API key 后开始生成其余 {n} 个词的词条。', { n: result.queued })
+  }
   return hasApiKey
-    ? `${rest}词条正在后台生成，左下角可以看进度；生成好的词马上就能开始学。`
-    : `填写 DeepSeek API key 后开始生成${rest}词条。`
+    ? t('词条正在后台生成，左下角可以看进度；生成好的词马上就能开始学。')
+    : t('填写 DeepSeek API key 后开始生成词条。')
 }
 
 function EntryCell({ row }: { row: Row }): React.JSX.Element | null {
   const file = row.fileEntry
   if (row.libraryEntry) {
-    return file ? <span className="text-xs text-ink-3">用词库里的词条</span> : null
+    return file ? <span className="text-xs text-ink-3">{t('用词库里的词条')}</span> : null
   }
-  if (!file) return row.existing ? null : <span className="text-xs text-ink-3">将生成</span>
+  if (!file) return row.existing ? null : <span className="text-xs text-ink-3">{t('将生成')}</span>
   const kept = file.entry?.senses.length ?? 0
   return (
     <div className="flex flex-col gap-1">
@@ -126,12 +144,16 @@ function EntryCell({ row }: { row: Row }): React.JSX.Element | null {
         {file.entry ? (
           <>
             <Badge tone={file.problems.length > 0 ? 'warn' : 'good'}>
-              {kept < file.given ? `保留 ${kept}/${file.given} 个义项` : `${kept} 个义项`}
+              {kept < file.given
+                ? t('保留 {n}/{m} 个义项', { n: kept, m: file.given })
+                : t('{n} 个义项', { n: kept })}
             </Badge>
             <span className="text-xs text-ink-2">{file.entry.senses[0].defZh}</span>
           </>
         ) : (
-          <Badge tone="bad">{row.existing ? '词条没有通过检查' : '词条没有通过检查，将生成'}</Badge>
+          <Badge tone="bad">
+            {row.existing ? t('词条没有通过检查') : t('词条没有通过检查，将生成')}
+          </Badge>
         )}
       </div>
       {file.problems.length > 0 && (
@@ -185,7 +207,7 @@ export default function ImportPage(): React.JSX.Element {
       setTriage('done')
     } catch (err) {
       setTriage('error')
-      toast(`智能整理失败：${errorText(err)}`, 'error')
+      toast(t('智能整理失败：{error}', { error: errorText(err) }), 'error')
     } finally {
       off()
     }
@@ -273,7 +295,7 @@ export default function ImportPage(): React.JSX.Element {
     setCommitting(true)
     try {
       const res = await api.importer.commit({
-        listName,
+        listName: savedListName(listName),
         sourceFile: sources.map((s) => s.name).join(', ') || null,
         items
       })
@@ -297,24 +319,31 @@ export default function ImportPage(): React.JSX.Element {
   if (result) {
     return (
       <Page>
-        <PageHeader title="导入" />
+        <PageHeader title={t('导入')} />
         <Panel>
           <div className="flex flex-col items-center gap-3 py-8 text-center">
             <CircleCheck size={40} className="text-good-ink" />
-            <div className="text-xl font-semibold">已导入到「{listName}」</div>
+            <div className="text-xl font-semibold">
+              {t('已导入到「{list}」', { list: listName.trim() || t('未命名词表') })}
+            </div>
             <div className="text-sm text-ink-2">
-              新增 {result.created} 个词
-              {result.linked > 0 && `，${result.linked} 个已在词库中的词加入了这个词表`}。
-              {result.filled > 0 && `${result.filled} 个词用了文件里的词条，现在就能学。`}
+              {result.linked > 0
+                ? t('新增 {n} 个词，{m} 个已在词库中的词加入了这个词表。', {
+                    n: result.created,
+                    m: result.linked
+                  })
+                : t('新增 {n} 个词。', { n: result.created })}
+              {result.filled > 0 &&
+                t('{n} 个词用了文件里的词条，现在就能学。', { n: result.filled })}
               {result.queued > 0 && generationNote(result, Boolean(settings?.hasApiKey))}
             </div>
             <div className="mt-4 flex gap-3">
-              <Button onClick={reset}>继续导入</Button>
+              <Button onClick={reset}>{t('继续导入')}</Button>
               <Link to={`/library?list=${result.listId}`}>
-                <Button>查看词表</Button>
+                <Button>{t('查看词表')}</Button>
               </Link>
               <Link to="/review">
-                <Button variant="primary">回到复习</Button>
+                <Button variant="primary">{t('回到复习')}</Button>
               </Link>
             </div>
           </div>
@@ -327,8 +356,10 @@ export default function ImportPage(): React.JSX.Element {
     return (
       <Page>
         <PageHeader
-          title="导入"
-          description="从单词文件或一段文字里提取单词，由 Wordloom 生成词条；写好词条的 JSON 文件可以直接导入，不用再生成。"
+          title={t('导入')}
+          description={t(
+            '从单词文件或一段文字里提取单词，由 Wordloom 生成词条；写好词条的 JSON 文件可以直接导入，不用再生成。'
+          )}
         />
         <div className="flex flex-col gap-5">
           <div
@@ -343,10 +374,13 @@ export default function ImportPage(): React.JSX.Element {
             }`}
           >
             <FileUp size={36} className="text-ink-3" />
-            <div className="text-base font-medium">把 .txt / .md / .csv / .json 文件拖到这里</div>
+            <div className="text-base font-medium">
+              {t('把 .txt / .md / .csv / .json 文件拖到这里')}
+            </div>
             <div className="text-sm text-ink-2">
-              支持词典导出的单词本、每行一个词的列表、一篇文章，以及写好词条的 JSON
-              文件；编码会自动识别（UTF-8、UTF-16、GBK）。
+              {t(
+                '支持词典导出的单词本、每行一个词的列表、一篇文章，以及写好词条的 JSON 文件；编码会自动识别（UTF-8、UTF-16、GBK）。'
+              )}
             </div>
             <Button
               variant="primary"
@@ -355,7 +389,7 @@ export default function ImportPage(): React.JSX.Element {
               busy={loading}
               className="mt-2"
             >
-              选择文件
+              {t('选择文件')}
             </Button>
             <input
               ref={fileInput}
@@ -371,14 +405,12 @@ export default function ImportPage(): React.JSX.Element {
               }}
             />
           </div>
-          <Panel title="或者粘贴文本">
+          <Panel title={t('或者粘贴文本')}>
             <textarea
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
               rows={7}
-              placeholder={
-                '每行一个单词，或者直接粘贴一段英文、写好词条的 JSON\nabandon\ngive up\nwrinkle  [ˈrɪŋk(ə)l]  n. 皱纹'
-              }
+              placeholder={`${t('每行一个单词，或者直接粘贴一段英文、写好词条的 JSON')}\n${PASTE_SAMPLE}`}
               className="w-full resize-y rounded-lg border border-[var(--border)] bg-surface px-3 py-2 font-mono text-sm outline-none focus:border-accent"
             />
             <div className="mt-3 flex justify-end">
@@ -387,7 +419,7 @@ export default function ImportPage(): React.JSX.Element {
                 busy={loading}
                 onClick={() => load([{ name: PASTED, text: paste, encoding: 'UTF-8' }])}
               >
-                解析
+                {t('解析')}
               </Button>
             </div>
           </Panel>
@@ -412,16 +444,25 @@ export default function ImportPage(): React.JSX.Element {
   return (
     <Page wide>
       <PageHeader
-        title="导入预览"
+        title={t('导入预览')}
         description={preview.sources
-          .map(
-            (s) =>
-              `${s.name}（${s.format === 'entries' ? '词条文件，' : ''}${s.encoding}，${s.lines} 行）`
+          .map((s) =>
+            s.format === 'entries'
+              ? t('{name}（词条文件，{encoding}，{n} 行）', {
+                  name: sourceName(s.name),
+                  encoding: s.encoding,
+                  n: s.lines
+                })
+              : t('{name}（{encoding}，{n} 行）', {
+                  name: sourceName(s.name),
+                  encoding: s.encoding,
+                  n: s.lines
+                })
           )
-          .join('；')}
+          .join(t('；'))}
         actions={
           <Button variant="ghost" icon={<RotateCcw size={15} />} onClick={reset}>
-            重新选择
+            {t('重新选择')}
           </Button>
         }
       />
@@ -429,10 +470,11 @@ export default function ImportPage(): React.JSX.Element {
       <div className="mb-4 grid grid-cols-[1fr_auto] items-end gap-4">
         <div className="flex items-end gap-4">
           <label className="w-[300px] text-xs text-ink-2">
-            识别格式{preview.format !== preview.detected && '（已手动更改）'}
+            {t('识别格式')}
+            {preview.format !== preview.detected && t('（已手动更改）')}
             {preview.format === 'entries' ? (
               <div className="mt-1 flex h-9 items-center text-sm text-ink">
-                {FORMAT_LABEL.entries}
+                {t(FORMAT_LABEL.entries)}
               </div>
             ) : (
               <Select
@@ -442,29 +484,33 @@ export default function ImportPage(): React.JSX.Element {
               >
                 {TEXT_FORMATS.map((f) => (
                   <option key={f} value={f}>
-                    {FORMAT_LABEL[f]}
-                    {f === preview.detected ? ' · 自动识别' : ''}
+                    {t(FORMAT_LABEL[f])}
+                    {f === preview.detected ? t(' · 自动识别') : ''}
                   </option>
                 ))}
               </Select>
             )}
-            <span className="mt-1 block h-4 truncate">{FORMAT_HINT[preview.format]}</span>
+            <span className="mt-1 block h-4 truncate">{t(FORMAT_HINT[preview.format])}</span>
           </label>
           <label className="w-[260px] text-xs text-ink-2">
-            词表名称
+            {t('词表名称')}
             <TextInput
               value={listName}
               onChange={(e) => setListName(e.target.value)}
               className="mt-1"
             />
-            <span className="mt-1 block h-4">已有同名词表时，会加入那个词表</span>
+            <span className="mt-1 block h-4">{t('已有同名词表时，会加入那个词表')}</span>
           </label>
         </div>
         <div>
           {loose.length > 0 &&
             (triage === 'running' ? (
               <Spinner
-                label={`智能整理中… ${progress.total ? `${progress.done}/${progress.total} 组` : ''}`}
+                label={
+                  progress.total
+                    ? t('智能整理中… {n}/{m} 组', { n: progress.done, m: progress.total })
+                    : t('智能整理中…')
+                }
               />
             ) : (
               <Button
@@ -472,12 +518,12 @@ export default function ImportPage(): React.JSX.Element {
                 disabled={!canTriage}
                 title={
                   canTriage
-                    ? '用 DeepSeek 找出词形变化、拼写错误和专有名词'
-                    : '需要先在设置里填写 DeepSeek API key'
+                    ? t('用 DeepSeek 找出词形变化、拼写错误和专有名词')
+                    : t('需要先在设置里填写 DeepSeek API key')
                 }
                 onClick={() => runTriage(loose.map((r) => r.original))}
               >
-                {triage === 'done' ? '重新整理' : '智能整理'}
+                {triage === 'done' ? t('重新整理') : t('智能整理')}
               </Button>
             ))}
         </div>
@@ -486,7 +532,9 @@ export default function ImportPage(): React.JSX.Element {
       {triage === 'done' && counts.changed > 0 && (
         <div className="mb-4">
           <Notice tone="info" icon={<Sparkles size={16} />}>
-            整理建议已经填好：复数、过去式等词形会合并到原形，拼写错误已改正。可以在「有改动」里逐个检查，也可以直接修改要导入的写法。
+            {t(
+              '整理建议已经填好：复数、过去式等词形会合并到原形，拼写错误已改正。可以在「有改动」里逐个检查，也可以直接修改要导入的写法。'
+            )}
           </Notice>
         </div>
       )}
@@ -494,8 +542,14 @@ export default function ImportPage(): React.JSX.Element {
       {preview.skipped.length > 0 && (
         <div className="mb-4">
           <Notice tone="warn" icon={<TriangleAlert size={16} className="shrink-0" />}>
-            有 {preview.skipped.length} 项不能导入：{preview.skipped.slice(0, 3).join('；')}
-            {preview.skipped.length > 3 && '……'}
+            {t('有 {n} 项不能导入：{items}', {
+              n: preview.skipped.length,
+              items: preview.skipped
+                .slice(0, 3)
+                .map((s) => tm(s))
+                .join(t('；'))
+            })}
+            {preview.skipped.length > 3 && t('……')}
           </Notice>
         </div>
       )}
@@ -504,11 +558,11 @@ export default function ImportPage(): React.JSX.Element {
         <div className="flex items-center gap-1 border-b border-[var(--border)] px-4 py-2 text-xs">
           {(
             [
-              ['all', '全部'],
-              ['changed', '有改动'],
-              ['existing', '已在词库'],
-              ['excluded', '不导入'],
-              ...(hasEntries ? [['problems', '有问题']] : [])
+              ['all', t('全部')],
+              ['changed', t('有改动')],
+              ['existing', t('已在词库')],
+              ['excluded', t('不导入')],
+              ...(hasEntries ? [['problems', t('有问题')]] : [])
             ] as [Filter, string][]
           ).map(([key, label]) => (
             <button
@@ -528,7 +582,7 @@ export default function ImportPage(): React.JSX.Element {
                 <th className="w-10 px-4 py-2">
                   <input
                     type="checkbox"
-                    aria-label="全选"
+                    aria-label={t('全选')}
                     checked={visible.length > 0 && visible.every((r) => r.include)}
                     onChange={(e) => {
                       const keys = new Set(visible.map((r) => r.norm))
@@ -540,11 +594,11 @@ export default function ImportPage(): React.JSX.Element {
                     }}
                   />
                 </th>
-                <th className="px-3 py-2 font-medium">原词</th>
-                <th className="w-[240px] px-3 py-2 font-medium">导入为</th>
-                {hasEntries && <th className="px-3 py-2 font-medium">词条</th>}
-                <th className="px-3 py-2 font-medium">整理结果</th>
-                <th className="px-4 py-2 text-right font-medium whitespace-nowrap">次数</th>
+                <th className="px-3 py-2 font-medium">{t('原词')}</th>
+                <th className="w-[240px] px-3 py-2 font-medium">{t('导入为')}</th>
+                {hasEntries && <th className="px-3 py-2 font-medium">{t('词条')}</th>}
+                <th className="px-3 py-2 font-medium">{t('整理结果')}</th>
+                <th className="px-4 py-2 text-right font-medium whitespace-nowrap">{t('次数')}</th>
               </tr>
             </thead>
             <tbody>
@@ -562,7 +616,7 @@ export default function ImportPage(): React.JSX.Element {
                     <td className="px-4 py-1.5">
                       <input
                         type="checkbox"
-                        aria-label={`导入 ${r.original}`}
+                        aria-label={t('导入 {word}', { word: r.original })}
                         checked={r.include}
                         onChange={(e) => update(r.norm, { include: e.target.checked })}
                       />
@@ -583,7 +637,7 @@ export default function ImportPage(): React.JSX.Element {
                           {r.final !== r.original && (
                             <button
                               type="button"
-                              title="还原为原词"
+                              title={t('还原为原词')}
                               onClick={() => update(r.norm, { final: r.original })}
                               className="cursor-pointer rounded p-1 text-ink-3 hover:text-ink"
                             >
@@ -600,12 +654,12 @@ export default function ImportPage(): React.JSX.Element {
                     )}
                     <td className="px-3 py-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {r.existing && <Badge tone="good">已在词库</Badge>}
-                        {badge?.label && <Badge tone={badge.tone}>{badge.label}</Badge>}
+                        {r.existing && <Badge tone="good">{t('已在词库')}</Badge>}
+                        {badge?.label && <Badge tone={badge.tone}>{t(badge.label)}</Badge>}
                         {r.triage?.kind === 'inflection' && r.triage.keepSeparate && (
-                          <Badge tone="info">有独立含义，保留</Badge>
+                          <Badge tone="info">{t('有独立含义，保留')}</Badge>
                         )}
-                        {merged && <Badge>合并</Badge>}
+                        {merged && <Badge>{t('合并')}</Badge>}
                         {r.triage?.note && (
                           <span className="text-xs text-ink-2">{r.triage.note}</span>
                         )}
@@ -624,9 +678,12 @@ export default function ImportPage(): React.JSX.Element {
 
       <div className="mt-4 flex items-center justify-between">
         <div className="text-sm text-ink-2">
-          {rows.length} 个候选，勾选 {included} 个，合并后实际导入{' '}
-          <span className="font-semibold text-ink">{items.length}</span> 个词
-          {withEntry > 0 && `，其中 ${withEntry} 个带词条，导入后就能学`}
+          {tn('{n} 个候选，勾选 {m} 个，合并后实际导入 {k} 个词', {
+            n: rows.length,
+            m: included,
+            k: <span className="font-semibold text-ink">{items.length}</span>
+          })}
+          {withEntry > 0 && t('，其中 {n} 个带词条，导入后就能学', { n: withEntry })}
         </div>
         <Button
           variant="primary"
@@ -635,7 +692,7 @@ export default function ImportPage(): React.JSX.Element {
           busy={committing}
           onClick={commit}
         >
-          导入 {items.length} 个词
+          {t('导入 {n} 个词', { n: items.length })}
         </Button>
       </div>
     </Page>

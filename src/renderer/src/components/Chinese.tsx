@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { ChineseDisplay } from '../../../shared/types'
+import { t } from '../lib/i18n'
 
 // English first: Chinese is shown per the learner's setting. "tap" keeps it folded behind a
 // small button, so reading the English comes before reaching for the translation.
@@ -24,7 +25,7 @@ export function Chinese({
         onClick={() => setOpen(true)}
         className="cursor-pointer rounded-md bg-surface-2 px-2 py-0.5 align-middle text-xs leading-5 text-ink-2 hover:bg-surface-3"
       >
-        中文
+        {t('中文')}
       </button>
     </div>
   )

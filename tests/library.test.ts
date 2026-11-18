@@ -4,7 +4,7 @@ import { openDatabase, type DB } from '../src/main/db/connection'
 import { migrate, SCHEMA_VERSION } from '../src/main/db/migrations'
 import { DEFAULT_SETTINGS } from '../src/main/db/settings'
 import { commitImport } from '../src/main/import/commit'
-import { getWordDetail, saveEnrichment, updateSense } from '../src/main/library/words'
+import { getWordDetail, listWords, saveEnrichment, updateSense } from '../src/main/library/words'
 import type { SenseDraft } from '../src/main/llm/validate'
 import { makeScheduler } from '../src/main/srs/scheduler'
 import { loadCardContent } from '../src/main/srs/session'
@@ -49,6 +49,92 @@ function wiggle(): { db: DB; wordId: number } {
   )
   return { db, wordId: id }
 }
+
+describe('the library filtered by learning stage', () => {
+  // Each word gets two cards, put in the given states: [state, stability, suspended?].
+  type CardSetup = [number, number, boolean?]
+  const words: Record<string, CardSetup[]> = {
+    fresh: [
+      [0, 0],
+      [0, 0]
+    ],
+    learning: [
+      [1, 1],
+      [2, 30]
+    ],
+    relearning: [
+      [3, 2],
+      [0, 0]
+    ],
+    young: [
+      [2, 5],
+      [2, 30]
+    ],
+    halfway: [
+      [2, 30],
+      [0, 0]
+    ],
+    mastered: [
+      [2, 30],
+      [2, 21]
+    ],
+    // The suspended card counts for nothing.
+    masteredRest: [
+      [2, 40],
+      [1, 1, true]
+    ]
+  }
+
+  function library(): DB {
+    const db = openDatabase(':memory:')
+    const headwords = [...Object.keys(words), 'waiting']
+    commitImport(
+      db,
+      { listName: 'l', sourceFile: null, items: headwords.map((headword) => ({ headword })) },
+      NOW
+    )
+    for (const [headword, cards] of Object.entries(words)) {
+      const { id } = db.prepare('SELECT id FROM words WHERE headword = ?').get(headword) as {
+        id: number
+      }
+      saveEnrichment(
+        db,
+        id,
+        {
+          headword,
+          ipaUk: '',
+          ipaUs: '',
+          variants: [],
+          senses: [sense('v.', 'one', []), sense('n.', 'two', [])]
+        },
+        { model: 'm', promptVersion: 2, maxSenses: 4, now: NOW }
+      )
+      const ids = db
+        .prepare(
+          'SELECT c.id FROM cards c JOIN senses s ON s.id = c.sense_id WHERE c.word_id = ? ORDER BY s.ord'
+        )
+        .all(id) as { id: number }[]
+      cards.forEach(([state, stability, suspended], i) =>
+        db
+          .prepare('UPDATE cards SET state = ?, stability = ?, suspended = ? WHERE id = ?')
+          .run(state, stability, suspended ? 1 : 0, ids[i].id)
+      )
+    }
+    return db
+  }
+
+  const stage = (db: DB, s: 'new' | 'learning' | 'young' | 'mature'): string[] =>
+    listWords(db, { stage: s, sort: 'alpha' }).items.map((w) => w.headword)
+
+  it('puts each word with cards in exactly one stage', () => {
+    const db = library()
+    expect(stage(db, 'new')).toEqual(['fresh'])
+    expect(stage(db, 'learning')).toEqual(['learning', 'relearning'])
+    expect(stage(db, 'young')).toEqual(['halfway', 'young'])
+    expect(stage(db, 'mature')).toEqual(['mastered', 'masteredRest'])
+    expect(listWords(db, { stage: 'all' }).total).toBe(8)
+  })
+})
 
 describe('synonyms in the library', () => {
   it('are stored with each sense and read back', () => {

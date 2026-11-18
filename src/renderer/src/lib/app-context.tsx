@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { EnrichStatus, SettingsView } from '../../../shared/types'
 import { api, events } from './api'
+import { getLanguage, setLanguage } from './i18n'
 import { AppContext, type AppContextValue, type ToastTone } from './useApp'
 
 interface Toast {
@@ -49,9 +50,13 @@ export function AppProvider({ children }: { children: ReactNode }): React.JSX.El
     [settings, enrich, toast]
   )
 
+  // Text is translated as it is drawn, so a new language redraws everything, from scratch.
+  const language = settings?.settings.display.language ?? getLanguage()
+  setLanguage(language)
+
   return (
     <AppContext.Provider value={value}>
-      {children}
+      <Fragment key={language}>{children}</Fragment>
       <div className="pointer-events-none fixed right-5 bottom-5 z-50 flex flex-col items-end gap-2">
         {toasts.map((t) => (
           <div

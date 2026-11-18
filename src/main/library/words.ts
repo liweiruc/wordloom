@@ -17,6 +17,7 @@ import {
   type WordListPage,
   type WordPatch,
   type WordQuery,
+  type WordStage,
   type WordStatus
 } from '../../shared/types'
 import type { DB } from '../db/types'
@@ -181,6 +182,21 @@ const SORTS: Record<NonNullable<WordQuery['sort']>, string> = {
   due: 'next_due ASC NULLS LAST, w.norm ASC'
 }
 
+// Whether the word has an unsuspended card matching the condition.
+const hasCard = (cond = '1'): string =>
+  `EXISTS (SELECT 1 FROM cards c WHERE c.word_id = w.id AND c.suspended = 0 AND (${cond}))`
+const STUDIED = 'c.state != 0'
+const LEARNING = 'c.state IN (1, 3)'
+const NOT_MATURE = `NOT (c.state = 2 AND c.stability >= ${MATURE_DAYS})`
+
+// The stages split the words with cards between them; see WordStage.
+const STAGES: Record<WordStage, string> = {
+  new: `${hasCard()} AND NOT ${hasCard(STUDIED)}`,
+  learning: hasCard(LEARNING),
+  young: `${hasCard(STUDIED)} AND NOT ${hasCard(LEARNING)} AND ${hasCard(NOT_MATURE)}`,
+  mature: `${hasCard()} AND NOT ${hasCard(NOT_MATURE)}`
+}
+
 export function listWords(db: DB, query: WordQuery): WordListPage {
   const where: string[] = []
   const params: unknown[] = []
@@ -197,6 +213,9 @@ export function listWords(db: DB, query: WordQuery): WordListPage {
   if (query.status && query.status !== 'all') {
     where.push('w.status = ?')
     params.push(query.status)
+  }
+  if (query.stage && query.stage !== 'all') {
+    where.push(STAGES[query.stage])
   }
   if (query.listId != null) {
     where.push('EXISTS (SELECT 1 FROM list_words lw WHERE lw.word_id = w.id AND lw.list_id = ?)')

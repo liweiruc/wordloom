@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { t } from '../../lib/i18n'
 import { Panel } from '../ui'
 
 export interface LegendItem {
@@ -91,16 +92,16 @@ export function ChartCard({
       actions={
         table && (
           <div className="flex rounded-lg bg-surface-2 p-0.5 text-xs">
-            {(['图表', '表格'] as const).map((label) => {
-              const active = (label === '表格') === showTable
+            {([false, true] as const).map((asTable) => {
+              const active = asTable === showTable
               return (
                 <button
-                  key={label}
+                  key={String(asTable)}
                   type="button"
-                  onClick={() => setShowTable(label === '表格')}
+                  onClick={() => setShowTable(asTable)}
                   className={`cursor-pointer rounded-md px-2 py-0.5 ${active ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-2'}`}
                 >
-                  {label}
+                  {asTable ? t('表格') : t('图表')}
                 </button>
               )
             })}

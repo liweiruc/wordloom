@@ -1,5 +1,6 @@
 import { LoaderCircle } from 'lucide-react'
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode, SelectHTMLAttributes } from 'react'
+import { t } from '../lib/i18n'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
@@ -208,7 +209,7 @@ export function Meter({
         <div
           className="absolute -inset-y-1 w-0.5 rounded bg-ink"
           style={{ left: `calc(${target * 100}% - 1px)` }}
-          title={`目标 ${Math.round(target * 100)}%`}
+          title={t('目标 {x}', { x: `${Math.round(target * 100)}%` })}
         />
       )}
     </div>

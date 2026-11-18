@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { CurveData, DailyStat, Dashboard, Grade } from '../../../../shared/types'
 import { GRADE_LABEL } from '../../../../shared/types'
 import { compact, formatDateTime, percent } from '../../lib/format'
+import { getLanguage, t, tm } from '../../lib/i18n'
 import { ChartCard, Legend, type LegendItem } from './ChartCard'
 import { EChart } from './EChart'
 import {
@@ -49,9 +50,13 @@ export function DailyActivityChart({ daily }: { daily: DailyStat[] }): React.JSX
   const c = useChartColors()
   const series = useMemo(
     () => [
-      { name: '复习', color: c.series[0], values: daily.map((d) => d.review) },
-      { name: '新卡', color: c.series[1], values: daily.map((d) => d.newCards) },
-      { name: '学习步骤', color: c.series[2], values: daily.map((d) => d.learning + d.relearning) }
+      { name: t('复习'), color: c.series[0], values: daily.map((d) => d.review) },
+      { name: t('新卡'), color: c.series[1], values: daily.map((d) => d.newCards) },
+      {
+        name: t('学习步骤'),
+        color: c.series[2],
+        values: daily.map((d) => d.learning + d.relearning)
+      }
     ],
     [daily, c]
   )
@@ -69,7 +74,7 @@ export function DailyActivityChart({ daily }: { daily: DailyStat[] }): React.JSX
         const total = series.reduce((n, s) => n + s.values[i], 0)
         return (
           `<div style="opacity:.7">${daily[i].date}</div>` +
-          `<div style="margin-top:2px"><b style="font-weight:600">${total}</b> <span style="opacity:.7">张</span></div>` +
+          `<div style="margin-top:2px"><b style="font-weight:600">${total}</b> <span style="opacity:.7">${t('张')}</span></div>` +
           series.map((s) => tooltipRow(s.color, String(s.values[i]), s.name)).join('')
         )
       }),
@@ -103,11 +108,11 @@ export function DailyActivityChart({ daily }: { daily: DailyStat[] }): React.JSX
   const legend: LegendItem[] = series.map((s) => ({ label: s.name, color: s.color }))
   return (
     <ChartCard
-      title="每日复习量"
-      subtitle="每一次作答算一次，按卡片当时的状态分开"
+      title={t('每日复习量')}
+      subtitle={t('每一次作答算一次，按卡片当时的状态分开')}
       legend={legend}
       table={{
-        columns: ['日期', '复习', '新卡', '学习步骤', '合计'],
+        columns: [t('日期'), t('复习'), t('新卡'), t('学习步骤'), t('合计')],
         rows: daily.map((d, i) => [
           d.date,
           series[0].values[i],
@@ -117,7 +122,7 @@ export function DailyActivityChart({ daily }: { daily: DailyStat[] }): React.JSX
         ])
       }}
     >
-      <EChart option={option} height={220} label="每日复习量柱状图" />
+      <EChart option={option} height={220} label={t('每日复习量柱状图')} />
     </ChartCard>
   )
 }
@@ -176,10 +181,10 @@ export function AccuracyChart({
         axisPointer: { type: 'line', lineStyle: { color: c.axis, width: 1, type: 'solid' } },
         formatter: (params: { dataIndex: number }[]) => {
           const p = points[params[0]?.dataIndex ?? 0]
-          const value = p.attempts > 0 ? percent(p.correct / p.attempts) : '没有学习'
+          const value = p.attempts > 0 ? percent(p.correct / p.attempts) : t('没有学习')
           return (
             `<div style="opacity:.7">${p.range}</div>` +
-            tooltipRow(c.series[0], value, `首答正确 ${p.correct}/${p.attempts}`)
+            tooltipRow(c.series[0], value, t('首答正确 {n}/{m}', { n: p.correct, m: p.attempts }))
           )
         }
       },
@@ -205,7 +210,7 @@ export function AccuracyChart({
       },
       series: [
         {
-          name: '首答正确率',
+          name: t('首答正确率'),
           type: 'line',
           data: values.map((v, i) => ({
             value: v,
@@ -237,7 +242,7 @@ export function AccuracyChart({
             label: {
               color: c.ink2,
               fontSize: 11,
-              formatter: `目标 ${percent(target)}`,
+              formatter: t('目标 {x}', { x: percent(target) }),
               position: 'insideStartTop'
             },
             data: [{ yAxis: target }]
@@ -248,10 +253,10 @@ export function AccuracyChart({
   }, [points, target, c])
   return (
     <ChartCard
-      title="首答正确率"
-      subtitle={weekly ? '每周汇总；每张卡每天的第一次作答' : '每张卡每天的第一次作答'}
+      title={t('首答正确率')}
+      subtitle={weekly ? t('每周汇总；每张卡每天的第一次作答') : t('每张卡每天的第一次作答')}
       table={{
-        columns: [weekly ? '周' : '日期', '首答', '正确', '正确率'],
+        columns: [weekly ? t('周') : t('日期'), t('首答'), t('正确'), t('正确率')],
         rows: points.map((p) => [
           p.range,
           p.attempts,
@@ -260,7 +265,7 @@ export function AccuracyChart({
         ])
       }}
     >
-      <EChart option={option} height={200} label="首答正确率折线图" />
+      <EChart option={option} height={200} label={t('首答正确率折线图')} />
     </ChartCard>
   )
 }
@@ -279,7 +284,7 @@ export function HeatmapChart({ heatmap }: { heatmap: Dashboard['heatmap'] }): Re
       [3 * q + 1, null]
     ]
     const pieces = [
-      { value: 0, color: c.line, label: '没有学习' },
+      { value: 0, color: c.line, label: t('没有学习') },
       ...ranges.map(([min, maxV], i) => ({
         min,
         ...(maxV !== null ? { max: maxV } : {}),
@@ -292,7 +297,7 @@ export function HeatmapChart({ heatmap }: { heatmap: Dashboard['heatmap'] }): Re
       tooltip: {
         ...tooltipStyle(c),
         formatter: (p: { value: [string, number] }) =>
-          `<div style="opacity:.7">${p.value[0]}</div><b style="font-weight:600">${p.value[1]}</b> <span style="opacity:.7">次作答</span>`
+          `<div style="opacity:.7">${p.value[0]}</div><b style="font-weight:600">${p.value[1]}</b> <span style="opacity:.7">${t('次作答')}</span>`
       },
       visualMap: { type: 'piecewise', show: false, dimension: 1, pieces },
       calendar: {
@@ -307,11 +312,11 @@ export function HeatmapChart({ heatmap }: { heatmap: Dashboard['heatmap'] }): Re
         yearLabel: { show: false },
         dayLabel: {
           firstDay: 1,
-          nameMap: ['日', '一', '二', '三', '四', '五', '六'],
+          nameMap: getLanguage() === 'en' ? 'EN' : 'ZH',
           color: c.ink3,
           fontSize: 10
         },
-        monthLabel: { nameMap: 'ZH', color: c.ink3, fontSize: 10 }
+        monthLabel: { nameMap: getLanguage() === 'en' ? 'EN' : 'ZH', color: c.ink3, fontSize: 10 }
       },
       series: [
         {
@@ -325,17 +330,17 @@ export function HeatmapChart({ heatmap }: { heatmap: Dashboard['heatmap'] }): Re
   }, [heatmap, c])
   return (
     <ChartCard
-      title="学习日历"
-      subtitle="过去一年每天的作答次数"
+      title={t('学习日历')}
+      subtitle={t('过去一年每天的作答次数')}
       table={{
-        columns: ['日期', '作答次数'],
+        columns: [t('日期'), t('作答次数')],
         rows: heatmap
           .filter((d) => d.count > 0)
           .map((d) => [d.date, d.count])
           .reverse()
       }}
     >
-      <EChart option={option} height={140} label="学习日历热力图" />
+      <EChart option={option} height={140} label={t('学习日历热力图')} />
       <div className="mt-2 flex items-center justify-end gap-3 text-[11px] text-ink-2">
         {pieces.map((p) => (
           <span key={p.label} className="inline-flex items-center gap-1">
@@ -412,13 +417,13 @@ export function ForecastChart({
 }): React.JSX.Element {
   return (
     <SimpleColumns
-      title="未来 30 天到期"
-      subtitle="今天这一栏包含已经过期还没复习的卡片"
+      title={t('未来 30 天到期')}
+      subtitle={t('今天这一栏包含已经过期还没复习的卡片')}
       labels={forecast.map((d) => mmdd(d.date))}
       values={forecast.map((d) => d.count)}
-      unit="张到期"
-      label="未来30天到期卡片柱状图"
-      tableHead={['日期', '到期卡片']}
+      unit={t('张到期')}
+      label={t('未来30天到期卡片柱状图')}
+      tableHead={[t('日期'), t('到期卡片')]}
     />
   )
 }
@@ -430,13 +435,13 @@ export function StabilityChart({
 }): React.JSX.Element {
   return (
     <SimpleColumns
-      title="记忆稳定度分布"
-      subtitle="稳定度：回忆率从 100% 降到 90% 大约需要的时间"
-      labels={buckets.map((b) => b.label)}
+      title={t('记忆稳定度分布')}
+      subtitle={t('稳定度：回忆率从 100% 降到 90% 大约需要的时间')}
+      labels={buckets.map((b) => tm(b.label))}
       values={buckets.map((b) => b.count)}
-      unit="张卡片"
-      label="记忆稳定度分布柱状图"
-      tableHead={['稳定度', '卡片数']}
+      unit={t('张卡片')}
+      label={t('记忆稳定度分布柱状图')}
+      tableHead={[t('稳定度'), t('卡片数')]}
     />
   )
 }
@@ -444,13 +449,13 @@ export function StabilityChart({
 export function MinutesChart({ daily }: { daily: DailyStat[] }): React.JSX.Element {
   return (
     <SimpleColumns
-      title="每日学习时长"
-      subtitle="分钟，按作答用时累计"
+      title={t('每日学习时长')}
+      subtitle={t('分钟，按作答用时累计')}
       labels={daily.map((d) => mmdd(d.date))}
       values={daily.map((d) => d.minutes)}
-      unit="分钟"
-      label="每日学习时长柱状图"
-      tableHead={['日期', '分钟']}
+      unit={t('分钟')}
+      label={t('每日学习时长柱状图')}
+      tableHead={[t('日期'), t('分钟')]}
     />
   )
 }
@@ -460,10 +465,10 @@ export function MinutesChart({ daily }: { daily: DailyStat[] }): React.JSX.Eleme
 export function CardStateBar({ states }: { states: Dashboard['states'] }): React.JSX.Element {
   const c = useChartColors()
   const parts = [
-    { label: '新卡', value: states.new, color: c.ord[0] },
-    { label: '学习中', value: states.learning + states.relearning, color: c.ord[1] },
-    { label: '巩固中', value: states.young, color: c.ord[2] },
-    { label: '已掌握', value: states.mature, color: c.ord[3] }
+    { label: t('新卡'), value: states.new, color: c.ord[0] },
+    { label: t('学习中'), value: states.learning + states.relearning, color: c.ord[1] },
+    { label: t('巩固中'), value: states.young, color: c.ord[2] },
+    { label: t('已掌握'), value: states.mature, color: c.ord[3] }
   ]
   const total = parts.reduce((n, p) => n + p.value, 0)
   return (
@@ -471,7 +476,7 @@ export function CardStateBar({ states }: { states: Dashboard['states'] }): React
       <div
         className="flex h-3 w-full gap-0.5 overflow-hidden rounded"
         role="img"
-        aria-label="卡片状态构成"
+        aria-label={t('卡片状态构成')}
       >
         {total === 0 ? (
           <div className="h-full w-full bg-surface-3" />
@@ -483,7 +488,11 @@ export function CardStateBar({ states }: { states: Dashboard['states'] }): React
                 key={p.label}
                 className="h-full first:rounded-l last:rounded-r"
                 style={{ width: `${(p.value / total) * 100}%`, background: p.color }}
-                title={`${p.label} ${p.value} 张（${percent(p.value / total)}）`}
+                title={t('{name} {n} 张（{x}）', {
+                  name: p.label,
+                  n: p.value,
+                  x: percent(p.value / total)
+                })}
               />
             ))
         )}
@@ -503,7 +512,9 @@ export function CardStateBar({ states }: { states: Dashboard['states'] }): React
         ))}
       </div>
       {states.suspended > 0 && (
-        <div className="mt-2 text-xs text-ink-2">另有 {states.suspended} 张已暂停</div>
+        <div className="mt-2 text-xs text-ink-2">
+          {t('另有 {n} 张已暂停', { n: states.suspended })}
+        </div>
       )}
     </div>
   )
@@ -534,9 +545,9 @@ export function CurveChart({ curve }: { curve: CurveData }): React.JSX.Element {
           const review = params.find((x) => x.seriesIndex === 1)
           return (
             `<div style="opacity:.7">${formatDateTime(p.value[0])}</div>` +
-            tooltipRow(c.series[0], percent(p.value[1]), '预测回忆率') +
+            tooltipRow(c.series[0], percent(p.value[1]), t('预测回忆率')) +
             (review
-              ? `<div style="margin-top:3px;opacity:.8">复习：${GRADE_LABEL[review.data[2]]}</div>`
+              ? `<div style="margin-top:3px;opacity:.8">${t('复习：{grade}', { grade: t(GRADE_LABEL[review.data[2]]) })}</div>`
               : '')
           )
         }
@@ -561,7 +572,7 @@ export function CurveChart({ curve }: { curve: CurveData }): React.JSX.Element {
       },
       series: [
         {
-          name: '预测回忆率',
+          name: t('预测回忆率'),
           type: 'line',
           data: line,
           showSymbol: false,
@@ -576,7 +587,7 @@ export function CurveChart({ curve }: { curve: CurveData }): React.JSX.Element {
               {
                 yAxis: curve.retention,
                 label: {
-                  formatter: `目标 ${percent(curve.retention)}`,
+                  formatter: t('目标 {x}', { x: percent(curve.retention) }),
                   color: c.ink2,
                   fontSize: 11,
                   position: 'end'
@@ -584,13 +595,13 @@ export function CurveChart({ curve }: { curve: CurveData }): React.JSX.Element {
               },
               {
                 xAxis: curve.now,
-                label: { formatter: '现在', color: c.ink2, fontSize: 11, position: 'end' }
+                label: { formatter: t('现在'), color: c.ink2, fontSize: 11, position: 'end' }
               }
             ]
           }
         },
         {
-          name: '复习',
+          name: t('复习'),
           type: 'scatter',
           data: reviewPoints,
           symbolSize: 9,
@@ -601,13 +612,13 @@ export function CurveChart({ curve }: { curve: CurveData }): React.JSX.Element {
     }
   }, [curve, c])
   const legend: LegendItem[] = [
-    { label: '预测回忆率', color: c.series[0], shape: 'line' },
-    { label: '复习（回忆率回到 100%）', color: c.series[0] }
+    { label: t('预测回忆率'), color: c.series[0], shape: 'line' },
+    { label: t('复习（回忆率回到 100%）'), color: c.series[0] }
   ]
   return (
     <div>
       <Legend items={legend} />
-      <EChart option={option} height={220} label="这张卡的遗忘曲线" />
+      <EChart option={option} height={220} label={t('这张卡的遗忘曲线')} />
     </div>
   )
 }

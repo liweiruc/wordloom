@@ -1,4 +1,5 @@
 import { Volume2 } from 'lucide-react'
+import { t } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { speak } from '../lib/speech'
 
@@ -14,8 +15,8 @@ export function SpeakButton({
   return (
     <button
       type="button"
-      title="发音"
-      aria-label={`朗读 ${text}`}
+      title={t('发音')}
+      aria-label={t('朗读 {word}', { word: text })}
       onClick={() =>
         speak(text, { voice: display?.voice ?? '', speechRate: display?.speechRate ?? 0.9 })
       }

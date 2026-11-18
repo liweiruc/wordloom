@@ -18,14 +18,21 @@ import {
 } from '../components/ui'
 import { api, errorText } from '../lib/api'
 import { formatDateTime } from '../lib/format'
+import { listName, t } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { useAsync } from '../lib/useAsync'
 
+const myWords = (): string => listName(DEFAULT_LIST_NAME)
+
 function SourceBadge({ result }: { result: LookupResult }): React.JSX.Element {
-  if (result.inDefaultList) return <Badge tone="accent">已在{DEFAULT_LIST_NAME}</Badge>
-  if (result.source === 'library') return <Badge tone="good">已在词库</Badge>
-  if (result.source === 'saved') return <Badge title="上次查这个词时保存的词条">查过</Badge>
-  return <Badge tone="info">新生成</Badge>
+  if (result.inDefaultList) {
+    return <Badge tone="accent">{t('已在{list}', { list: myWords() })}</Badge>
+  }
+  if (result.source === 'library') return <Badge tone="good">{t('已在词库')}</Badge>
+  if (result.source === 'saved') {
+    return <Badge title={t('上次查这个词时保存的词条')}>{t('查过')}</Badge>
+  }
+  return <Badge tone="info">{t('新生成')}</Badge>
 }
 
 function Entry({
@@ -50,14 +57,20 @@ function Entry({
           icon={<Sparkles size={16} />}
           action={
             <Button size="sm" variant="ghost" onClick={() => onAsTyped(correction.input)}>
-              按原样查「{correction.input}」
+              {t('按原样查「{word}」', { word: correction.input })}
             </Button>
           }
         >
-          已按「{result.headword}」查
           {correction.note
-            ? `。「${correction.input}」：${correction.note}`
-            : `（输入的是「${correction.input}」）`}
+            ? t('已按「{word}」查。「{input}」：{note}', {
+                word: result.headword,
+                input: correction.input,
+                note: correction.note
+              })
+            : t('已按「{word}」查（输入的是「{input}」）', {
+                word: result.headword,
+                input: correction.input
+              })}
         </Notice>
       )}
       <Panel>
@@ -68,10 +81,12 @@ function Entry({
               <SpeakButton text={result.headword} size={20} />
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-4 text-[15px] text-ink-2">
-              {result.ipaUk && <span>英 {result.ipaUk}</span>}
-              {result.ipaUs && <span>美 {result.ipaUs}</span>}
+              {result.ipaUk && <span>{t('英 {ipa}', { ipa: result.ipaUk })}</span>}
+              {result.ipaUs && <span>{t('美 {ipa}', { ipa: result.ipaUs })}</span>}
               {result.variants.length > 0 && (
-                <span className="text-sm">也写作 {result.variants.join('、')}</span>
+                <span className="text-sm">
+                  {t('也写作 {words}', { words: result.variants.join(t('、')) })}
+                </span>
               )}
             </div>
             <div className="mt-3">
@@ -83,14 +98,14 @@ function Entry({
               <Button
                 icon={<RefreshCw size={15} />}
                 onClick={onRegenerate}
-                title="对这个词条不满意时，让 DeepSeek 重新生成"
+                title={t('对这个词条不满意时，让 DeepSeek 重新生成')}
               >
-                重新生成
+                {t('重新生成')}
               </Button>
             )}
             {result.wordId !== null && (
               <Link to={`/words/${result.wordId}`}>
-                <Button>查看详情</Button>
+                <Button>{t('查看详情')}</Button>
               </Link>
             )}
             {!result.inDefaultList && (
@@ -100,7 +115,7 @@ function Entry({
                 busy={adding}
                 onClick={onAdd}
               >
-                加入{DEFAULT_LIST_NAME}
+                {t('加入{list}', { list: myWords() })}
               </Button>
             )}
           </div>
@@ -108,12 +123,14 @@ function Entry({
 
         {result.status === 'failed' ? (
           <div className="mt-5">
-            <Notice tone="bad">词库里有这个词，但词条生成失败了，可以在详情里重新生成。</Notice>
+            <Notice tone="bad">
+              {t('词库里有这个词，但词条生成失败了，可以在详情里重新生成。')}
+            </Notice>
           </div>
         ) : result.status !== null && result.status !== 'ready' ? (
           <div className="mt-5">
             <Notice tone="info" icon={<Spinner />}>
-              词库里有这个词，词条还在排队生成。
+              {t('词库里有这个词，词条还在排队生成。')}
             </Notice>
           </div>
         ) : null}
@@ -123,7 +140,9 @@ function Entry({
             <div className="flex items-center gap-2">
               <span className="text-xs text-ink-3">#{i + 1}</span>
               <Badge>{s.pos}</Badge>
-              {s.register !== 'neutral' && <Badge tone="info">{REGISTER_LABEL[s.register]}</Badge>}
+              {s.register !== 'neutral' && (
+                <Badge tone="info">{t(REGISTER_LABEL[s.register])}</Badge>
+              )}
             </div>
             <SenseBody
               defEn={s.defEn}
@@ -186,7 +205,7 @@ export default function Lookup(): React.JSX.Element {
           ? { ...added, correction: shown.correction }
           : shown
       )
-      toast(`已加入「${DEFAULT_LIST_NAME}」`)
+      toast(t('已加入「{list}」', { list: myWords() }))
       reload()
     } catch (err) {
       toast(errorText(err), 'error')
@@ -218,8 +237,11 @@ export default function Lookup(): React.JSX.Element {
   return (
     <Page>
       <PageHeader
-        title="查词"
-        description="查一个新词：词条和词库里的词一样由 DeepSeek 生成和检查；加入生词本后直接用这份词条复习，不会重新生成。"
+        title={t('查词')}
+        description={t(
+          '查一个新词：词条和词库里的词一样由 DeepSeek 生成和检查；加入{list}后直接用这份词条复习，不会重新生成。',
+          { list: myWords() }
+        )}
       />
       <form
         className="mb-5 flex items-center gap-3"
@@ -234,15 +256,15 @@ export default function Lookup(): React.JSX.Element {
             ref={input}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="输入英文单词或短语，按 Enter 查"
-            aria-label="要查的词"
+            placeholder={t('输入英文单词或短语，按 Enter 查')}
+            aria-label={t('要查的词')}
             autoFocus
             autoComplete="off"
             className="pl-9"
           />
         </div>
         <Button type="submit" variant="primary" busy={pending !== null} disabled={!query.trim()}>
-          查词
+          {t('查词')}
         </Button>
       </form>
 
@@ -253,11 +275,11 @@ export default function Lookup(): React.JSX.Element {
             icon={<KeyRound size={18} />}
             action={
               <Link to="/settings">
-                <Button size="sm">去设置</Button>
+                <Button size="sm">{t('去设置')}</Button>
               </Link>
             }
           >
-            查新词需要 DeepSeek API key；词库里的词和查过的词不用。
+            {t('查新词需要 DeepSeek API key；词库里的词和查过的词不用。')}
           </Notice>
         </div>
       )}
@@ -265,7 +287,9 @@ export default function Lookup(): React.JSX.Element {
       {pending !== null && (
         // Shown only if the lookup takes a while: a saved entry comes back at once.
         <div className="animate-fade-in mb-4" style={{ animationDelay: '250ms' }}>
-          <Spinner label={`正在查「${pending}」…新词要先生成词条，可能需要十几秒。`} />
+          <Spinner
+            label={t('正在查「{word}」…新词要先生成词条，可能需要十几秒。', { word: pending })}
+          />
         </div>
       )}
       {error && pending === null && (
@@ -288,8 +312,8 @@ export default function Lookup(): React.JSX.Element {
       )}
 
       <Panel
-        title="最近查过"
-        subtitle="点一下重新打开：用保存下来的词条，不会再调用 DeepSeek"
+        title={t('最近查过')}
+        subtitle={t('点一下重新打开：用保存下来的词条，不会再调用 DeepSeek')}
         padded={false}
       >
         {!history.data ? (
@@ -297,7 +321,7 @@ export default function Lookup(): React.JSX.Element {
             {history.error ? <span className="text-bad-ink">{history.error}</span> : <Spinner />}
           </div>
         ) : history.data.length === 0 ? (
-          <Empty icon={<BookSearch size={28} />} title="还没有查过词" />
+          <Empty icon={<BookSearch size={28} />} title={t('还没有查过词')} />
         ) : (
           <ul className="mt-3">
             {history.data.map((h) => (
@@ -309,17 +333,17 @@ export default function Lookup(): React.JSX.Element {
                 <span className="font-medium text-ink">{h.headword}</span>
                 <span className="min-w-0 flex-1 truncate text-ink-2">{h.gloss}</span>
                 {h.inDefaultList ? (
-                  <Badge tone="accent">{DEFAULT_LIST_NAME}</Badge>
+                  <Badge tone="accent">{myWords()}</Badge>
                 ) : h.wordId !== null ? (
-                  <Badge tone="good">词库</Badge>
+                  <Badge tone="good">{t('词库')}</Badge>
                 ) : null}
                 <span className="text-xs text-ink-3 tabular">{formatDateTime(h.lookedUpAt)}</span>
                 <div className="flex w-14 justify-end gap-0.5">
                   {!h.inDefaultList && (
                     <button
                       type="button"
-                      title={`加入${DEFAULT_LIST_NAME}`}
-                      aria-label={`把 ${h.headword} 加入${DEFAULT_LIST_NAME}`}
+                      title={t('加入{list}', { list: myWords() })}
+                      aria-label={t('把 {word} 加入{list}', { word: h.headword, list: myWords() })}
                       onClick={(e) => {
                         e.stopPropagation()
                         void add(h.headword)
@@ -331,8 +355,8 @@ export default function Lookup(): React.JSX.Element {
                   )}
                   <button
                     type="button"
-                    title="从记录中删除"
-                    aria-label={`从记录中删除 ${h.headword}`}
+                    title={t('从记录中删除')}
+                    aria-label={t('从记录中删除 {word}', { word: h.headword })}
                     onClick={(e) => {
                       e.stopPropagation()
                       void forget(h.id)

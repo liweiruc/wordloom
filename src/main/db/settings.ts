@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     newOrder: 'primary-first'
   },
   display: {
+    language: 'zh',
     chineseDisplay: 'tap',
     autoSpeak: true,
     voice: '',
