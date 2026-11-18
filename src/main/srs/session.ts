@@ -102,13 +102,22 @@ export function loadCardContent(db: DB, cardId: number): StudyCardContent | null
   if (!row) return null
   const others = db
     .prepare(
-      'SELECT pos, def_en, def_zh, synonyms FROM senses WHERE word_id = ? AND id != ? ORDER BY ord'
+      `SELECT s.pos, s.def_en, s.def_zh, s.synonyms, e.en, e.zh, e.cloze,
+         EXISTS (SELECT 1 FROM cards c WHERE c.sense_id = s.id AND c.reps > 0) AS studied
+       FROM senses s
+       LEFT JOIN examples e ON e.id = (SELECT id FROM examples WHERE sense_id = s.id ORDER BY ord LIMIT 1)
+       WHERE s.word_id = ? AND s.id != ?
+       ORDER BY s.ord`
     )
     .all(row.word_id, row.sense_id) as {
     pos: string
     def_en: string
     def_zh: string
     synonyms: string
+    en: string | null
+    zh: string | null
+    cloze: string | null
+    studied: number
   }[]
   const studiedSibling = db
     .prepare('SELECT 1 FROM cards WHERE word_id = ? AND id != ? AND reps > 0 LIMIT 1')
@@ -130,7 +139,11 @@ export function loadCardContent(db: DB, cardId: number): StudyCardContent | null
       pos: o.pos,
       defEn: o.def_en,
       defZh: o.def_zh,
-      synonyms: parseSynonyms(o.synonyms)
+      synonyms: parseSynonyms(o.synonyms),
+      example: o.en
+        ? { en: o.en, zh: o.zh ?? '', cloze: o.cloze ? parseCloze(o.cloze) : [] }
+        : null,
+      studied: o.studied === 1
     })),
     state: row.state as CardState,
     firstSenseOfWord: !studiedSibling

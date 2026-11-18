@@ -166,9 +166,36 @@ describe('synonyms in the library', () => {
       .get() as { id: number }
     const card = loadCardContent(db, id)
     expect(card?.synonyms).toEqual(['squirm', 'twist'])
-    expect(card?.otherSenses).toEqual([
+    expect(card?.otherSenses).toMatchObject([
       { pos: 'n.', defEn: 'a small quick movement', defZh: '释义', synonyms: [] }
     ])
+  })
+})
+
+describe('the other senses on a study card', () => {
+  const cardOf = (db: DB, ord: number): number =>
+    (
+      db
+        .prepare('SELECT c.id FROM cards c JOIN senses s ON s.id = c.sense_id WHERE s.ord = ?')
+        .get(ord) as { id: number }
+    ).id
+
+  it('come with their example sentence', () => {
+    const { db } = wiggle()
+    expect(loadCardContent(db, cardOf(db, 0))?.otherSenses[0].example).toEqual({
+      en: 'Try not to wiggle during the photo.',
+      zh: '拍照时别乱动。',
+      cloze: ['wiggle']
+    })
+  })
+
+  it('say whether they have been studied', () => {
+    const { db } = wiggle()
+    const studied = (): boolean | undefined =>
+      loadCardContent(db, cardOf(db, 0))?.otherSenses[0].studied
+    expect(studied()).toBe(false)
+    db.prepare('UPDATE cards SET reps = 1, state = 2 WHERE id = ?').run(cardOf(db, 1))
+    expect(studied()).toBe(true)
   })
 
   it('are in the exports', () => {

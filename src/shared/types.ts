@@ -400,6 +400,17 @@ export interface LookupHistoryItem {
 
 // ---------- study ----------
 
+/** Another sense of the word on a study card, shown folded away below it. */
+export interface OtherSense {
+  pos: string
+  defEn: string
+  defZh: string
+  synonyms: string[]
+  example: { en: string; zh: string; cloze: string[] } | null
+  /** Its card has been reviewed at least once. */
+  studied: boolean
+}
+
 export interface StudyCardContent {
   cardId: number
   wordId: number
@@ -413,7 +424,7 @@ export interface StudyCardContent {
   defZh: string
   synonyms: string[]
   example: { en: string; zh: string; cloze: string[] }
-  otherSenses: { pos: string; defEn: string; defZh: string; synonyms: string[] }[]
+  otherSenses: OtherSense[]
   state: CardState
   /** No other sense of this word has been studied yet, so the intro shows the whole word. */
   firstSenseOfWord: boolean

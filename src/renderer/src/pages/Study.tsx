@@ -92,15 +92,32 @@ function OtherSenses({
         <ChevronDown size={16} className="transition group-open:rotate-180" />
         {t('{name}（{n}）', { name: label, n: card.otherSenses.length })}
       </summary>
-      <ul className="mt-3 flex flex-col gap-2.5 pb-1">
+      <ul className="mt-3 flex flex-col gap-4 pb-1">
         {card.otherSenses.map((s, i) => (
           <li key={i} className="text-[15px]">
-            <span className="mr-2 text-xs text-ink-3">{s.pos}</span>
-            {s.defEn}
+            <div className="flex items-baseline gap-2">
+              <span className="text-xs text-ink-3">{s.pos}</span>
+              <span className="flex-1">{s.defEn}</span>
+              {s.studied && (
+                <Badge tone="good" title={t('这个义项已经学过')}>
+                  {t('已学')}
+                </Badge>
+              )}
+            </div>
             <Synonyms words={s.synonyms} className="mt-0.5 text-sm" />
             <Chinese mode={display.chineseDisplay} className="mt-0.5 text-sm">
               {s.defZh}
             </Chinese>
+            {s.example && (
+              <div className="mt-1.5 border-l-2 border-[var(--border)] pl-3">
+                <MarkedSentence sentence={s.example.en} cloze={s.example.cloze} />
+                {s.example.zh && (
+                  <Chinese mode={display.chineseDisplay} className="mt-0.5 text-sm">
+                    {s.example.zh}
+                  </Chinese>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

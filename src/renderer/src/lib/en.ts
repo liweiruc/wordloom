@@ -119,6 +119,8 @@ export const EN: Record<string, string> = {
   新义项: 'New sense',
   '这个词的其他义项，之后会单独学': 'Other senses of this word, studied separately later',
   这个词的其他义项: 'Other senses of this word',
+  已学: 'Studied',
+  这个义项已经学过: 'You have studied this sense',
   我已经会了: 'I know this',
   '记住了，开始测试': 'Got it, test me',
   正确: 'Correct',
