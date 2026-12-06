@@ -57,6 +57,8 @@ interface UndoRecord {
   correct: boolean
   newLearned: boolean
   again: boolean
+  comboBefore: number
+  bestComboBefore: number
 }
 
 /** A learning card due within this window is shown early rather than ending the session. */
@@ -169,6 +171,9 @@ export class StudySession {
   private readonly startedAt: number
   private readonly dayEnd: number
   private readonly stats = { reviewed: 0, correct: 0, newLearned: 0, again: 0 }
+  /** Typed answers right in a row; "I already know this" neither adds to it nor breaks it. */
+  private combo = 0
+  private bestCombo = 0
   private readonly trouble = new Map<number, { headword: string; count: number }>()
 
   constructor(
@@ -297,6 +302,8 @@ export class StudySession {
     if (this.current) this.queue.unshift(this.current)
     this.current = record.item
     this.pending = null
+    this.combo = record.comboBefore
+    this.bestCombo = record.bestComboBefore
     this.stats.reviewed--
     if (record.correct) this.stats.correct--
     if (record.newLearned) this.stats.newLearned--
@@ -311,6 +318,7 @@ export class StudySession {
   summary(): SessionSummary {
     return {
       ...this.stats,
+      bestCombo: this.bestCombo,
       durationMs: this.deps.now() - this.startedAt,
       learningLater: this.queue.filter((it) => it.kind === 'learning').length,
       troubleWords: [...this.trouble.entries()].map(([wordId, t]) => ({
@@ -331,7 +339,8 @@ export class StudySession {
       remaining: items.length,
       newLeft: items.filter((it) => it.kind === 'new').length,
       reviewLeft: items.filter((it) => it.kind === 'review').length,
-      learningLeft: items.filter((it) => it.kind === 'learning').length
+      learningLeft: items.filter((it) => it.kind === 'learning').length,
+      combo: this.combo
     }
   }
 
@@ -436,6 +445,14 @@ export class StudySession {
     const correct = facts.outcome === 'correct' || facts.outcome === 'known'
     const newLearned = before.state === State.New
     const again = grade === 1
+    const comboBefore = this.combo
+    const bestComboBefore = this.bestCombo
+    if (facts.outcome === 'correct') {
+      this.combo++
+      this.bestCombo = Math.max(this.bestCombo, this.combo)
+    } else if (facts.outcome !== 'known') {
+      this.combo = 0
+    }
     this.stats.reviewed++
     if (correct) this.stats.correct++
     if (newLearned) this.stats.newLearned++
@@ -449,7 +466,17 @@ export class StudySession {
       if (t) t.count++
       else this.trouble.set(item.wordId, { headword: headword ?? '', count: 1 })
     }
-    this.undoStack.push({ logId, before, item: { ...item }, requeued, correct, newLearned, again })
+    this.undoStack.push({
+      logId,
+      before,
+      item: { ...item },
+      requeued,
+      correct,
+      newLearned,
+      again,
+      comboBefore,
+      bestComboBefore
+    })
     this.pending = null
     this.current = null
   }

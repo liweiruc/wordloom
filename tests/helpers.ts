@@ -1,4 +1,8 @@
+import type { DB } from '../src/main/db/connection'
+import { commitImport } from '../src/main/import/commit'
+import { saveEnrichment } from '../src/main/library/words'
 import type { LlmClient, LlmReply } from '../src/main/llm/client'
+import type { SenseDraft } from '../src/main/llm/validate'
 
 export interface FakeCall {
   system: string
@@ -66,3 +70,57 @@ export function entry(
 }
 
 export const reply = (entries: unknown[]): string => JSON.stringify({ entries })
+
+function draft(headword: string, defs: string[]): SenseDraft[] {
+  return defs.map((def, i) => ({
+    pos: 'n.',
+    defEn: def,
+    defZh: `${headword}的意思${i + 1}`,
+    synonyms: [],
+    register: 'neutral',
+    exampleEn: `Here is the ${headword} number ${i + 1}.`,
+    exampleZh: '例句',
+    cloze: [headword]
+  }))
+}
+
+/**
+ * Adds words with finished entries: `words` maps each headword to its number of senses. The
+ * Chinese definition of each sense is "<headword>的意思<n>", so tests can tell them apart.
+ */
+export function seedWords(
+  db: DB,
+  words: Record<string, number>,
+  now: number
+): Record<string, number> {
+  commitImport(
+    db,
+    {
+      listName: 'l',
+      sourceFile: null,
+      items: Object.keys(words).map((headword) => ({ headword }))
+    },
+    now
+  )
+  const ids: Record<string, number> = {}
+  for (const [headword, senses] of Object.entries(words)) {
+    const { id } = db.prepare('SELECT id FROM words WHERE norm = ?').get(headword) as { id: number }
+    ids[headword] = id
+    saveEnrichment(
+      db,
+      id,
+      {
+        headword,
+        ipaUk: '/x/',
+        ipaUs: '/x/',
+        variants: [],
+        senses: draft(
+          headword,
+          Array.from({ length: senses }, (_, i) => `meaning ${i} of something`)
+        )
+      },
+      { model: 'm', promptVersion: 1, maxSenses: 4, now }
+    )
+  }
+  return ids
+}

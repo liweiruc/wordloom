@@ -377,6 +377,9 @@ function DisplaySection(): React.JSX.Element {
           label={t('自动发音')}
         />
       </Field>
+      <Field label={t('音效')} hint={t('答对、连对和完成时播放提示音。')}>
+        <Toggle checked={d.sounds} onChange={(v) => s.set('sounds', v)} label={t('音效')} />
+      </Field>
       <Field
         label={t('发音人')}
         hint={

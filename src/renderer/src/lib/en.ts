@@ -148,6 +148,8 @@ export const EN: Record<string, string> = {
   正确率: 'Accuracy',
   新学: 'New',
   用时: 'Time',
+  最高连对: 'Best streak',
+  '连对 ×{n}': '{n} in a row',
   '还有 {n} 张学习中的卡片稍后到期，过一会儿再来学一轮。':
     '{n} learning {n|card comes|cards come} due later. Come back for another round in a while.',
   '这些词这次答错了，多留意：': 'You missed these words this time. Keep an eye on them:',
@@ -404,6 +406,8 @@ export const EN: Record<string, string> = {
   总是显示: 'Always show',
   不显示: "Don't show",
   自动发音: 'Speak automatically',
+  音效: 'Sound effects',
+  '答对、连对和完成时播放提示音。': 'Plays a sound for right answers, streaks and finishing.',
   '新卡介绍和揭晓答案时自动朗读。':
     'Reads the word aloud on new cards and when the answer is shown.',
   发音人: 'Voice',

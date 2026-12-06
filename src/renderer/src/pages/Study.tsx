@@ -24,6 +24,7 @@ import {
 } from '../../../shared/types'
 import { letterHint } from '../../../shared/cloze'
 import { Chinese } from '../components/Chinese'
+import { Confetti } from '../components/Confetti'
 import { ClozeSentence, MarkedSentence } from '../components/Cloze'
 import { SpeakButton } from '../components/SpeakButton'
 import { Synonyms } from '../components/Synonyms'
@@ -33,14 +34,19 @@ import { t, tm } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { diffChars } from '../lib/diff'
 import { formatDuration, percent } from '../lib/format'
+import { useSfx } from '../lib/sfx'
 import { speak } from '../lib/speech'
+
+/** A run this long earns a combo badge and its sound. */
+const COMBO_SHOW = 3
 
 const FALLBACK_DISPLAY: DisplaySettings = {
   language: 'zh',
   chineseDisplay: 'tap',
   autoSpeak: true,
   voice: '',
-  speechRate: 0.9
+  speechRate: 0.9,
+  sounds: true
 }
 
 const GRADE_STYLE: Record<Grade, string> = {
@@ -211,7 +217,16 @@ function IntroCard({
 
 // ---------- cloze: the definition and the sentence, the word left out ----------
 
-function Verdict({ result, input }: { result: AnswerResult; input: string }): React.JSX.Element {
+function Verdict({
+  result,
+  input,
+  combo
+}: {
+  result: AnswerResult
+  input: string
+  /** The run of right answers this one makes. */
+  combo: number
+}): React.JSX.Element {
   const typed = input.trim()
   if (result.outcome === 'correct') {
     return (
@@ -219,6 +234,11 @@ function Verdict({ result, input }: { result: AnswerResult; input: string }): Re
         <CircleCheck size={20} />
         <span className="font-medium">{t('正确')}</span>
         <span className="text-lg font-semibold">{result.expected}</span>
+        {combo >= COMBO_SHOW && (
+          <span className="animate-pop ml-auto rounded-full bg-[var(--surface)] px-3 py-0.5 text-base font-semibold">
+            {t('连对 ×{n}', { n: combo })} 🔥
+          </span>
+        )}
       </div>
     )
   }
@@ -312,17 +332,21 @@ function RatingBar({
 function ClozeCard({
   card,
   display,
+  combo,
   canUndo,
   onRate,
   onUndo
 }: {
   card: StudyCardContent
   display: DisplaySettings
+  /** Right answers in a row before this card. */
+  combo: number
   canUndo: boolean
   onRate(grade: Grade): void
   onUndo(): void
 }): React.JSX.Element {
   const { toast } = useApp()
+  const sfx = useSfx()
   const [input, setInput] = useState('')
   const [hints, setHints] = useState(0)
   const [result, setResult] = useState<AnswerResult | null>(null)
@@ -356,6 +380,11 @@ function ClozeCard({
       })
       setResult(r)
       inputRef.current?.blur()
+      if (r.outcome === 'correct') {
+        sfx('correct')
+        if (combo + 1 >= COMBO_SHOW) sfx('combo', combo + 1)
+      } else if (r.outcome === 'typo' || r.outcome === 'wrong_form') sfx('near')
+      else sfx('wrong')
       if (display.autoSpeak) speak(r.expected, display)
     } catch (err) {
       toast(errorText(err), 'error')
@@ -474,7 +503,7 @@ function ClozeCard({
         </>
       ) : (
         <div className="mt-6 flex flex-col gap-4">
-          <Verdict result={result} input={input} />
+          <Verdict result={result} input={input} combo={combo + 1} />
           <div className="rounded-xl border border-[var(--border)] bg-surface px-5 py-4">
             <div className="flex items-center gap-3">
               <span className="text-2xl font-semibold">{card.headword}</span>
@@ -513,18 +542,27 @@ function DoneCard({
   onAgain(): void
 }): React.JSX.Element {
   const accuracy = summary.reviewed > 0 ? summary.correct / summary.reviewed : null
+  const sfx = useSfx()
+  const celebrate = summary.reviewed > 0
+  useEffect(() => {
+    if (celebrate) sfx('cheer')
+    // Once, when the session ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   return (
     <div className="animate-fade-in text-center">
+      {celebrate && <Confetti />}
       <PartyPopper size={44} className="mx-auto text-accent-text" />
       <h1 className="mt-4 text-3xl font-semibold">
         {summary.reviewed > 0 ? t('这一轮完成了') : t('现在没有要学的卡片')}
       </h1>
       {summary.reviewed > 0 && (
-        <div className="mx-auto mt-8 grid max-w-xl grid-cols-4 gap-3">
+        <div className="mx-auto mt-8 grid max-w-2xl grid-cols-5 gap-3">
           {[
             [t('复习'), summary.reviewed],
             [t('正确率'), percent(accuracy)],
             [t('新学'), summary.newLearned],
+            [t('最高连对'), summary.bestCombo > 0 ? `${summary.bestCombo} 🔥` : '0'],
             [t('用时'), formatDuration(summary.durationMs)]
           ].map(([label, value]) => (
             <div
@@ -669,6 +707,7 @@ export default function Study(): React.JSX.Element {
         key={`cloze-${step.card.cardId}-${step.progress.done}`}
         card={step.card}
         display={display}
+        combo={step.progress.combo}
         canUndo={step.canUndo}
         onRate={(g) => void run(() => api.study.rate(g))}
         onUndo={undo}

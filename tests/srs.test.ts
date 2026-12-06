@@ -1,64 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { openDatabase, type DB } from '../src/main/db/connection'
 import { DEFAULT_SETTINGS } from '../src/main/db/settings'
-import { commitImport } from '../src/main/import/commit'
-import { saveEnrichment } from '../src/main/library/words'
-import type { SenseDraft } from '../src/main/llm/validate'
 import { buildDailyQueue, dayWindow, interleave } from '../src/main/srs/queue'
 import { makeScheduler } from '../src/main/srs/scheduler'
 import { StudySession } from '../src/main/srs/session'
 import { cardCurve } from '../src/main/stats/curve'
 import { buildDashboard, dayKey, todayOverview } from '../src/main/stats/dashboard'
-import type { StudySettings } from '../src/shared/types'
+import type { StudySettings, StudyStep } from '../src/shared/types'
+import { seedWords } from './helpers'
 
 const T0 = new Date(2026, 9, 25, 10, 0, 0).getTime()
 const MIN = 60_000
 const DAY = 86_400_000
 
-function draft(headword: string, defs: string[]): SenseDraft[] {
-  return defs.map((def, i) => ({
-    pos: 'n.',
-    defEn: def,
-    defZh: '释义',
-    synonyms: [],
-    register: 'neutral',
-    exampleEn: `Here is the ${headword} number ${i + 1}.`,
-    exampleZh: '例句',
-    cloze: [headword]
-  }))
-}
-
 function seed(db: DB, words: Record<string, number>): Record<string, number> {
-  commitImport(
-    db,
-    {
-      listName: 'l',
-      sourceFile: null,
-      items: Object.keys(words).map((headword) => ({ headword }))
-    },
-    T0
-  )
-  const ids: Record<string, number> = {}
-  for (const [headword, senses] of Object.entries(words)) {
-    const { id } = db.prepare('SELECT id FROM words WHERE norm = ?').get(headword) as { id: number }
-    ids[headword] = id
-    saveEnrichment(
-      db,
-      id,
-      {
-        headword,
-        ipaUk: '/x/',
-        ipaUs: '/x/',
-        variants: [],
-        senses: draft(
-          headword,
-          Array.from({ length: senses }, (_, i) => `meaning ${i} of something`)
-        )
-      },
-      { model: 'm', promptVersion: 1, maxSenses: 4, now: T0 }
-    )
-  }
-  return ids
+  return seedWords(db, words, T0)
 }
 
 const study: StudySettings = { ...DEFAULT_SETTINGS.study }
@@ -248,6 +204,71 @@ describe('StudySession', () => {
       outcome: 'known',
       rating: 4
     })
+  })
+})
+
+describe('combo', () => {
+  // Serves the next blank, introducing (or, with `known`, skipping) new cards on the way,
+  // and answers it right or wrong at the suggested grade.
+  function answerNext(s: StudySession, clock: { now: number }, right: boolean): StudyStep {
+    let step = s.step()
+    while (step.kind === 'intro') step = s.continueIntro()
+    if (step.kind !== 'cloze') throw new Error('expected a blank')
+    clock.now += 5000
+    const r = s.answer({
+      cardId: step.card.cardId,
+      input: right ? step.card.headword : 'zzz',
+      hintsUsed: 0,
+      durationMs: 1000,
+      gaveUp: false
+    })
+    return s.rate(r.suggested)
+  }
+
+  function combo(step: StudyStep): number {
+    return step.kind === 'done' ? -1 : step.progress.combo
+  }
+
+  it('counts right answers in a row, breaks on a wrong one, and is undone exactly', () => {
+    const db = openDatabase(':memory:')
+    seed(db, { alpha: 1, bravo: 1, charlie: 1, delta: 1 })
+    const clock = { now: T0 }
+    const scheduler = makeScheduler(study)
+    const q = buildDailyQueue(db, scheduler, study, clock.now)
+    const s = new StudySession({ db, scheduler, settings: study, now: () => clock.now }, q.entries)
+
+    expect(combo(s.step())).toBe(0)
+    expect(combo(answerNext(s, clock, true))).toBe(1)
+    expect(combo(answerNext(s, clock, true))).toBe(2)
+    expect(combo(answerNext(s, clock, true))).toBe(3)
+    expect(combo(answerNext(s, clock, false))).toBe(0)
+    expect(s.summary().bestCombo).toBe(3)
+
+    // Undoing the miss brings the run back; undoing a right answer shortens it.
+    expect(combo(s.undo())).toBe(3)
+    expect(combo(s.undo())).toBe(2)
+    expect(s.summary().bestCombo).toBe(2)
+  })
+
+  it('is neither raised nor broken by "I already know this"', () => {
+    const db = openDatabase(':memory:')
+    seed(db, { alpha: 1, bravo: 1, charlie: 1, delta: 1, echo: 1, foxtrot: 1 })
+    const clock = { now: T0 }
+    const scheduler = makeScheduler(study)
+    const q = buildDailyQueue(db, scheduler, study, clock.now)
+    const s = new StudySession({ db, scheduler, settings: study, now: () => clock.now }, q.entries)
+
+    // Introduce cards until one has been answered right, then wave the next new one through.
+    let step = s.step()
+    for (let i = 0; i < 20; i++) {
+      if (step.kind === 'intro' && step.progress.combo > 0) break
+      if (step.kind === 'intro') step = s.continueIntro()
+      else step = answerNext(s, clock, true)
+    }
+    if (step.kind !== 'intro') throw new Error('expected a new card')
+    const before = step.progress.combo
+    expect(before).toBeGreaterThan(0)
+    expect(combo(s.markKnown())).toBe(before)
   })
 })
 

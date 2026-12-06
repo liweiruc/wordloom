@@ -62,6 +62,8 @@ export interface DisplaySettings {
   autoSpeak: boolean
   voice: string
   speechRate: number
+  /** Sound effects for answers, combos and celebrations. */
+  sounds: boolean
 }
 
 export interface DataSettings {
@@ -436,6 +438,8 @@ export interface StudyProgress {
   newLeft: number
   reviewLeft: number
   learningLeft: number
+  /** Typed answers right in a row so far this session. */
+  combo: number
 }
 
 export interface SessionSummary {
@@ -447,6 +451,8 @@ export interface SessionSummary {
   /** Learning cards that come due later today, after this session. */
   learningLater: number
   troubleWords: { wordId: number; headword: string }[]
+  /** The longest run of typed answers right in a row this session. */
+  bestCombo: number
 }
 
 export type StudyStep =

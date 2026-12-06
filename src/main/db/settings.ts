@@ -25,7 +25,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     chineseDisplay: 'tap',
     autoSpeak: true,
     voice: '',
-    speechRate: 0.9
+    speechRate: 0.9,
+    sounds: true
   },
   data: {
     backupKeep: 14
