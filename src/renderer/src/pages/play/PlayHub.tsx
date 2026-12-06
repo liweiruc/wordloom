@@ -1,9 +1,33 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import type { BadgeBook, BadgeId } from '../../../../shared/types'
 import { Page } from '../../components/ui'
+import { api, errorText } from '../../lib/api'
 import { t } from '../../lib/i18n'
+import { useApp } from '../../lib/useApp'
 import { GAMES } from './meta'
+import { NewStickers, StickerBook } from './Stickers'
 
 export default function PlayHub(): React.JSX.Element {
+  const { toast } = useApp()
+  const [book, setBook] = useState<BadgeBook | null>(null)
+  const [fresh, setFresh] = useState<BadgeId[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    api.fun
+      .badges()
+      .then((b) => {
+        if (cancelled) return
+        setBook(b)
+        setFresh(b.newlyEarned)
+      })
+      .catch((err) => toast(errorText(err), 'error'))
+    return () => {
+      cancelled = true
+    }
+  }, [toast])
+
   return (
     <Page>
       <div className="mb-6">
@@ -28,6 +52,9 @@ export default function PlayHub(): React.JSX.Element {
           </Link>
         ))}
       </div>
+
+      {book && <StickerBook book={book} />}
+      {fresh.length > 0 && <NewStickers ids={fresh} onClose={() => setFresh([])} />}
     </Page>
   )
 }

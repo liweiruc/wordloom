@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 // A burst of confetti over the whole window, drawn on a canvas when it mounts; it takes
-// itself away once the pieces have fallen. Mount it with a new key to burst again.
+// itself away once the pieces have fallen. Mount it with a new key to burst again. It is drawn
+// into <body>: inside an animated element (animate-fade-in), "fixed" would mean that element.
 // Nothing is drawn for someone who asked the system for reduced motion.
 
 const COLORS = ['#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6']
@@ -82,11 +84,12 @@ export function Confetti(): React.JSX.Element | null {
   }, [])
 
   if (done) return null
-  return (
+  return createPortal(
     <canvas
       ref={canvas}
       aria-hidden
       className="pointer-events-none fixed inset-0 z-50 h-full w-full"
-    />
+    />,
+    document.body
   )
 }

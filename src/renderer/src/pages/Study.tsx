@@ -15,6 +15,7 @@ import {
   GRADES,
   REGISTER_LABEL,
   type AnswerResult,
+  type BadgeId,
   type DisplaySettings,
   type Grade,
   type SessionSummary,
@@ -36,6 +37,7 @@ import { diffChars } from '../lib/diff'
 import { formatDuration, percent } from '../lib/format'
 import { useSfx } from '../lib/sfx'
 import { speak } from '../lib/speech'
+import { NewStickers } from './play/Stickers'
 
 /** A run this long earns a combo badge and its sound. */
 const COMBO_SHOW = 3
@@ -543,15 +545,29 @@ function DoneCard({
 }): React.JSX.Element {
   const accuracy = summary.reviewed > 0 ? summary.correct / summary.reviewed : null
   const sfx = useSfx()
+  const { toast } = useApp()
   const celebrate = summary.reviewed > 0
+  const [fresh, setFresh] = useState<BadgeId[]>([])
   useEffect(() => {
-    if (celebrate) sfx('cheer')
+    if (!celebrate) return
+    sfx('cheer')
+    let cancelled = false
+    api.fun
+      .badges()
+      .then((book) => {
+        if (!cancelled) setFresh(book.newlyEarned)
+      })
+      .catch((err) => toast(errorText(err), 'error'))
+    return () => {
+      cancelled = true
+    }
     // Once, when the session ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return (
     <div className="animate-fade-in text-center">
       {celebrate && <Confetti />}
+      {fresh.length > 0 && <NewStickers ids={fresh} onClose={() => setFresh([])} />}
       <PartyPopper size={44} className="mx-auto text-accent-text" />
       <h1 className="mt-4 text-3xl font-semibold">
         {summary.reviewed > 0 ? t('这一轮完成了') : t('现在没有要学的卡片')}

@@ -97,6 +97,19 @@ async function main(): Promise<void> {
   }
   await page.waitForSelector('text=返回复习', { timeout: 10_000 })
   await shot(page, '07-done')
+  // The seed's weeks of study earn stickers, celebrated over the end of the round.
+  const stickers = page.getByRole('dialog', { name: '获得新贴纸！' })
+  const celebrated = await stickers
+    .waitFor({ timeout: 5000 })
+    .then(() => true)
+    .catch(() => false)
+  if (!celebrated) errors.push('the end of the round earned no stickers')
+  else {
+    await page.waitForTimeout(1500)
+    await shot(page, '07b-stickers')
+    await stickers.getByRole('button', { name: /收下/ }).click()
+    await stickers.waitFor({ state: 'detached' })
+  }
   await page.getByRole('button', { name: '返回复习' }).click()
   await page.waitForSelector('text=今天已复习')
   await shot(page, '08-today-after')

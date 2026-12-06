@@ -188,8 +188,26 @@ async function main(): Promise<void> {
     await shot(page, '06-lookup')
 
     // ---- 乐园: each game started and played to its end screen, wrong answers and all ----
+    // The seed's six weeks of study earn stickers the first time 乐园 checks them.
+    const keepStickers = async (): Promise<boolean> => {
+      const dialog = page.getByRole('dialog', { name: '获得新贴纸！' })
+      const shown = await dialog
+        .waitFor({ timeout: 3000 })
+        .then(() => true)
+        .catch(() => false)
+      if (shown) {
+        await page.waitForTimeout(500)
+        await shot(page, `06-stickers-${Date.now()}`)
+        await dialog.getByRole('button', { name: /收下/ }).click()
+        await dialog.waitFor({ state: 'detached' })
+      }
+      return shown
+    }
     await page.getByRole('link', { name: '乐园' }).click()
     await page.waitForSelector('text=60秒挑战')
+    check(await keepStickers(), 'studying earned no stickers')
+    await page.waitForSelector('text=贴纸册')
+    await page.mouse.wheel(0, 2000)
     await shot(page, '06a-play')
     const start = async (name: string): Promise<void> => {
       await page.getByRole('link', { name: new RegExp(name) }).click()
@@ -201,6 +219,7 @@ async function main(): Promise<void> {
         .then(() => true)
         .catch(() => false)
       check(ok, `the ${game} game did not reach its end screen`)
+      await keepStickers()
     }
 
     // 听写: two wrong tries a word, then on to the next.

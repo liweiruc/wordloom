@@ -2,6 +2,7 @@ import type {
   AnswerRequest,
   AnswerResult,
   BackupInfo,
+  BadgeBook,
   CommitRequest,
   CommitResult,
   CurveData,
@@ -93,7 +94,10 @@ export interface WordloomApi {
   fun: {
     /** Words for a game; see gamePool. */
     pool(count: number): Promise<GameWord[]>
-    record(round: GameRound): Promise<void>
+    /** Saves a finished game, then checks the stickers (some are for games). */
+    record(round: GameRound): Promise<BadgeBook>
+    /** The sticker book; stickers whose target has been reached are earned by this call. */
+    badges(): Promise<BadgeBook>
   }
   data: {
     openFolder(): Promise<void>
@@ -137,7 +141,7 @@ export const API_METHODS = {
     'finish'
   ],
   stats: ['dashboard'],
-  fun: ['pool', 'record'],
+  fun: ['pool', 'record', 'badges'],
   data: [
     'openFolder',
     'backupNow',

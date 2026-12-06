@@ -584,3 +584,46 @@ export interface GameRound {
   total: number
   durationMs: number
 }
+
+// ---------- stickers ----------
+
+/** Every sticker, in the order the sticker book shows them. */
+export const BADGE_IDS = [
+  'first-review',
+  'words-10',
+  'words-50',
+  'words-100',
+  'words-300',
+  'mastered-1',
+  'mastered-10',
+  'mastered-50',
+  'streak-3',
+  'streak-7',
+  'streak-30',
+  'combo-10',
+  'combo-25',
+  'comeback',
+  'early-bird',
+  'game-first',
+  'games-20',
+  'listen-perfect',
+  'match-perfect',
+  'scramble-perfect',
+  'sprint-20'
+] as const
+export type BadgeId = (typeof BADGE_IDS)[number]
+
+export interface BadgeStatus {
+  id: BadgeId
+  /** When it was earned; null while it is still a goal. */
+  earnedAt: number | null
+  /** How far along it is: earned once `have` reaches `need`. */
+  have: number
+  need: number
+}
+
+export interface BadgeBook {
+  badges: BadgeStatus[]
+  /** Earned by this check, to be celebrated. */
+  newlyEarned: BadgeId[]
+}

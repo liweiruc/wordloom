@@ -1,7 +1,7 @@
 import { Star, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import type { DisplaySettings, GameWord } from '../../../../shared/types'
+import type { BadgeId, DisplaySettings, GameWord } from '../../../../shared/types'
 import { Confetti } from '../../components/Confetti'
 import { Button, Kbd, Spinner } from '../../components/ui'
 import { api, errorText } from '../../lib/api'
@@ -14,6 +14,7 @@ import { Match } from './Match'
 import { gameMeta, stars, type GameMeta, type GameResult } from './meta'
 import { Scramble } from './Scramble'
 import { Sprint } from './Sprint'
+import { NewStickers } from './Stickers'
 
 const FALLBACK_DISPLAY: DisplaySettings = {
   language: 'zh',
@@ -140,6 +141,7 @@ export default function Game(): React.JSX.Element {
   const [phase, setPhase] = useState<'start' | 'play' | 'end'>('start')
   const [result, setResult] = useState<GameResult | null>(null)
   const [round, setRound] = useState(0)
+  const [fresh, setFresh] = useState<BadgeId[]>([])
   const startedAt = useRef(0)
 
   // A fresh draw of words for every round.
@@ -193,6 +195,7 @@ export default function Game(): React.JSX.Element {
           total: r.total,
           durationMs: performance.now() - startedAt.current
         })
+        .then((book) => setFresh(book.newlyEarned))
         .catch((err) => toast(errorText(err), 'error'))
     },
     [meta, sfx, toast]
@@ -260,6 +263,7 @@ export default function Game(): React.JSX.Element {
           {body}
         </div>
       </main>
+      {fresh.length > 0 && <NewStickers ids={fresh} onClose={() => setFresh([])} />}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import type { DB } from './db/types'
 import { loadSettings, saveSettings } from './db/settings'
 import { autoBackup, checkDatabaseFile } from './data/backup'
 import { exportCsv, exportJson } from './data/export'
+import { checkBadges } from './fun/badges'
 import { gamePool, recordGame } from './fun/games'
 import { commitImport } from './import/commit'
 import { buildPreview } from './import/preview'
@@ -322,7 +323,12 @@ export function createServices(deps: ServiceDeps): {
         return gamePool(db, Math.min(Math.max(1, Math.round(count)), 60))
       },
       async record(round) {
-        recordGame(db, round, Date.now())
+        const now = Date.now()
+        recordGame(db, round, now)
+        return checkBadges(db, settings.study.dayStartHour, now)
+      },
+      async badges() {
+        return checkBadges(db, settings.study.dayStartHour, Date.now())
       }
     },
 
