@@ -32,7 +32,8 @@ function synthetic(headword: string, senses: number): EntryDraft {
     senses: Array.from({ length: senses }, (_, i) => ({
       pos: i === 0 ? 'n.' : 'v.',
       defEn: `a placeholder meaning number ${i + 1} used for testing`,
-      defZh: '测试用释义',
+      // Told apart by word, so the 乐园 games that pair meanings with words have enough.
+      defZh: `测试用释义 ${headword} ${i + 1}`,
       synonyms: i === 0 ? ['stand-in', 'dummy'] : [],
       register: 'neutral' as const,
       exampleEn: `We wrote ${headword} on the board today.`,

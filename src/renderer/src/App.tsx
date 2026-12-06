@@ -5,6 +5,8 @@ import { AppProvider } from './lib/app-context'
 import ImportPage from './pages/Import'
 import Library from './pages/Library'
 import Lookup from './pages/Lookup'
+import Game from './pages/play/Game'
+import PlayHub from './pages/play/PlayHub'
 import SettingsPage from './pages/Settings'
 import Stats from './pages/Stats'
 import Study from './pages/Study'
@@ -27,6 +29,7 @@ function Shell(): React.JSX.Element {
           <Route path="/" element={<Navigate to="/lookup" replace />} />
           <Route path="/lookup" element={<Lookup />} />
           <Route path="/review" element={<Today />} />
+          <Route path="/play" element={<PlayHub />} />
           <Route path="/library" element={<Library />} />
           <Route path="/words/:id" element={<WordDetail />} />
           <Route path="/import" element={<ImportPage />} />
@@ -44,6 +47,7 @@ export default function App(): React.JSX.Element {
       <Routes>
         {/* Studying takes the whole window: no sidebar, nothing else to look at. */}
         <Route path="/study" element={<Study />} />
+        <Route path="/play/:game" element={<Game />} />
         <Route path="*" element={<Shell />} />
       </Routes>
     </AppProvider>

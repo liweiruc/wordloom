@@ -187,6 +187,86 @@ async function main(): Promise<void> {
     await page.waitForSelector('text=已在词库')
     await shot(page, '06-lookup')
 
+    // ---- 乐园: each game started and played to its end screen, wrong answers and all ----
+    await page.getByRole('link', { name: '乐园' }).click()
+    await page.waitForSelector('text=60秒挑战')
+    await shot(page, '06a-play')
+    const start = async (name: string): Promise<void> => {
+      await page.getByRole('link', { name: new RegExp(name) }).click()
+      await page.getByRole('button', { name: /开始/ }).click()
+    }
+    const ended = async (game: string): Promise<void> => {
+      const ok = await page
+        .waitForSelector('text=再玩一次', { timeout: 15_000 })
+        .then(() => true)
+        .catch(() => false)
+      check(ok, `the ${game} game did not reach its end screen`)
+    }
+
+    // 听写: two wrong tries a word, then on to the next.
+    await start('听写')
+    await page.getByLabel('答案').waitFor()
+    await shot(page, '06b-listen')
+    for (let i = 0; i < 10 && (await page.getByLabel('答案').count()) > 0; i++) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await page.getByLabel('答案').fill('qqq')
+        await page.getByLabel('答案').press('Enter')
+      }
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(100)
+    }
+    await ended('listen')
+    await shot(page, '06c-listen-end')
+    await page.getByRole('link', { name: '回乐园' }).click()
+
+    // 配对: try each English word against the meanings until it pairs.
+    await start('配对')
+    await page.waitForSelector('text=已配对 0')
+    await shot(page, '06d-match')
+    const columns = page.locator('.grid-cols-2 > div')
+    const english = columns.nth(0).locator('button')
+    const chinese = columns.nth(1).locator('button')
+    for (let i = 0; i < (await english.count()); i++) {
+      for (let j = 0; j < (await chinese.count()); j++) {
+        if (await chinese.nth(j).isDisabled()) continue
+        await english.nth(i).click()
+        await chinese.nth(j).click()
+        if (await english.nth(i).isDisabled()) break
+        await page.waitForTimeout(650)
+      }
+    }
+    await ended('match')
+    await page.getByRole('link', { name: '回乐园' }).click()
+
+    // 拼字母: the tiles in their shuffled order, which is never the word, twice a word.
+    await start('拼字母')
+    await page.waitForSelector('text=退一格')
+    await shot(page, '06e-scramble')
+    for (let i = 0; i < 8 && (await page.getByText('退一格').count()) > 0; i++) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const tiles = page.locator('button.h-16.w-14:not([disabled])')
+        while ((await tiles.count()) > 0 && (await page.getByText('退一格').count()) > 0) {
+          await tiles.first().click()
+        }
+        await page.waitForTimeout(450)
+      }
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(100)
+    }
+    await ended('scramble')
+    await page.getByRole('link', { name: '回乐园' }).click()
+
+    // 60秒挑战: a few answers by number key; the minute itself is not waited out.
+    await start('60秒挑战')
+    await page.waitForSelector('text=/答对 \\d+ 个/')
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('1')
+      await page.waitForTimeout(1000)
+    }
+    await shot(page, '06f-sprint')
+    await page.getByRole('button', { name: /结束/ }).click()
+    await page.waitForSelector('text=60秒挑战')
+
     // ---- library and statistics, then every page in portrait ----
     await page.getByRole('link', { name: '词库' }).click()
     await page.waitForSelector('text=义项进度')

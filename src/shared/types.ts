@@ -557,3 +557,30 @@ export interface ExportFile {
   mime: string
   data: string | Uint8Array
 }
+
+// ---------- games ----------
+
+export const GAME_IDS = ['listen', 'match', 'scramble', 'sprint'] as const
+export type GameId = (typeof GAME_IDS)[number]
+
+/** A word as the games use it: its first sense and that sense's example. */
+export interface GameWord {
+  wordId: number
+  headword: string
+  variants: string[]
+  defEn: string
+  defZh: string
+  exampleEn: string
+  cloze: string[]
+  /** At least one of its senses has been studied. */
+  studied: boolean
+}
+
+/** One finished game. Games are practice on the side: they never touch the schedule. */
+export interface GameRound {
+  game: GameId
+  score: number
+  /** The most the round could have scored, where there is such a thing (0 for 60秒). */
+  total: number
+  durationMs: number
+}

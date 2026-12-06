@@ -39,3 +39,14 @@ export function speak(text: string, options: { voice: string; speechRate: number
   utterance.rate = options.speechRate
   synth.speak(utterance)
 }
+
+/**
+ * iPadOS only speaks from a tap. Call this inside a tap handler before speech that will start
+ * later, outside it (a game's first word): a silent utterance unlocks speaking for the page.
+ */
+export function primeSpeech(): void {
+  if (!('speechSynthesis' in window)) return
+  const utterance = new SpeechSynthesisUtterance(' ')
+  utterance.volume = 0
+  window.speechSynthesis.speak(utterance)
+}

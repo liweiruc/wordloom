@@ -1,4 +1,14 @@
-import { BookOpen, BookSearch, ChartColumn, FileUp, Pause, Play, Settings, Sun } from 'lucide-react'
+import {
+  BookOpen,
+  BookSearch,
+  ChartColumn,
+  FileUp,
+  Gamepad2,
+  Pause,
+  Play,
+  Settings,
+  Sun
+} from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { api, errorText } from '../lib/api'
 import { t } from '../lib/i18n'
@@ -8,6 +18,7 @@ import { ProgressBar } from './ui'
 const NAV = [
   { to: '/lookup', label: '查词', icon: BookSearch },
   { to: '/review', label: '复习', icon: Sun },
+  { to: '/play', label: '乐园', icon: Gamepad2 },
   { to: '/library', label: '词库', icon: BookOpen },
   { to: '/import', label: '导入', icon: FileUp },
   { to: '/stats', label: '统计', icon: ChartColumn },

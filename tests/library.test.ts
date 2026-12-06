@@ -212,7 +212,7 @@ describe('the other senses on a study card', () => {
     const db = openDatabase(':memory:')
     // Put the database back the way version 1 left it, with a sense already in it.
     db.exec('ALTER TABLE senses DROP COLUMN synonyms')
-    db.exec('DROP TABLE lookups')
+    db.exec('DROP TABLE lookups; DROP TABLE game_rounds; DROP TABLE badges')
     db.pragma('user_version = 1')
     db.exec("INSERT INTO words (headword, norm, created_at) VALUES ('wiggle', 'wiggle', 0)")
     db.exec(

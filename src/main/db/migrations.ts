@@ -160,6 +160,25 @@ const MIGRATIONS: string[] = [
       FROM lists l WHERE l.name = '生词本' ORDER BY l.id LIMIT 1
     ) target;
   DELETE FROM lists WHERE name = '粘贴的文本';
+  `,
+  `
+  -- Rounds of the 乐园 games. Practice on the side: they never touch cards or review_logs.
+  CREATE TABLE game_rounds (
+    id INTEGER PRIMARY KEY,
+    game TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    played_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_game_rounds_game ON game_rounds(game, played_at);
+
+  -- Stickers earned (shared/badges.ts). Once earned, a sticker is kept, even if the answer
+  -- that earned it is later undone.
+  CREATE TABLE badges (
+    id TEXT PRIMARY KEY,
+    earned_at INTEGER NOT NULL
+  );
   `
 ]
 

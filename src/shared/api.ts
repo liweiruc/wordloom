@@ -8,6 +8,8 @@ import type {
   Dashboard,
   EnrichStatus,
   ExportFile,
+  GameRound,
+  GameWord,
   Grade,
   ImportSource,
   ListSummary,
@@ -88,6 +90,11 @@ export interface WordloomApi {
   stats: {
     dashboard(): Promise<Dashboard>
   }
+  fun: {
+    /** Words for a game; see gamePool. */
+    pool(count: number): Promise<GameWord[]>
+    record(round: GameRound): Promise<void>
+  }
   data: {
     openFolder(): Promise<void>
     backupNow(): Promise<BackupInfo>
@@ -130,6 +137,7 @@ export const API_METHODS = {
     'finish'
   ],
   stats: ['dashboard'],
+  fun: ['pool', 'record'],
   data: [
     'openFolder',
     'backupNow',

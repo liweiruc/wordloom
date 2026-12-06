@@ -5,6 +5,7 @@ import type { DB } from './db/types'
 import { loadSettings, saveSettings } from './db/settings'
 import { autoBackup, checkDatabaseFile } from './data/backup'
 import { exportCsv, exportJson } from './data/export'
+import { gamePool, recordGame } from './fun/games'
 import { commitImport } from './import/commit'
 import { buildPreview } from './import/preview'
 import {
@@ -313,6 +314,15 @@ export function createServices(deps: ServiceDeps): {
     stats: {
       async dashboard() {
         return buildDashboard(db, scheduler, settings)
+      }
+    },
+
+    fun: {
+      async pool(count) {
+        return gamePool(db, Math.min(Math.max(1, Math.round(count)), 60))
+      },
+      async record(round) {
+        recordGame(db, round, Date.now())
       }
     },
 
