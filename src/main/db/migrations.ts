@@ -179,6 +179,22 @@ const MIGRATIONS: string[] = [
     id TEXT PRIMARY KEY,
     earned_at INTEGER NOT NULL
   );
+  `,
+  `
+  -- The pet (one at most) and what it has been given. Stars are not stored: they are worked
+  -- out from review_logs and game_rounds since created_at, less what pet_items cost.
+  CREATE TABLE pet (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    species TEXT NOT NULL,
+    name TEXT NOT NULL,
+    equipped TEXT NOT NULL DEFAULT '{}',
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE pet_items (
+    item TEXT PRIMARY KEY,
+    price INTEGER NOT NULL,
+    bought_at INTEGER NOT NULL
+  );
   `
 ]
 

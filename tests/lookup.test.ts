@@ -352,7 +352,9 @@ describe('migration 3', () => {
   // A database as version 2 left it: no lookups yet, and pasted words in a list of their own.
   function version2(lists: Record<string, string[]>): DB {
     const db = openDatabase(':memory:')
-    db.exec('DROP TABLE lookups; DROP TABLE game_rounds; DROP TABLE badges')
+    db.exec(
+      'DROP TABLE lookups; DROP TABLE game_rounds; DROP TABLE badges; DROP TABLE pet; DROP TABLE pet_items'
+    )
     db.pragma('user_version = 2')
     for (const [name, words] of Object.entries(lists)) {
       commitImport(db, {

@@ -9,6 +9,7 @@ import type {
   Dashboard,
   EnrichStatus,
   ExportFile,
+  GameReward,
   GameRound,
   GameWord,
   Grade,
@@ -17,6 +18,9 @@ import type {
   LookupHistoryItem,
   LookupResult,
   ParsePreview,
+  PetSlot,
+  PetSpecies,
+  PetView,
   SensePatch,
   SessionSummary,
   SettingsPatch,
@@ -94,10 +98,18 @@ export interface WordloomApi {
   fun: {
     /** Words for a game; see gamePool. */
     pool(count: number): Promise<GameWord[]>
-    /** Saves a finished game, then checks the stickers (some are for games). */
-    record(round: GameRound): Promise<BadgeBook>
+    /** Saves a finished game; returns the stickers (some are for games) and stars it brought. */
+    record(round: GameRound): Promise<GameReward>
     /** The sticker book; stickers whose target has been reached are earned by this call. */
     badges(): Promise<BadgeBook>
+  }
+  pet: {
+    get(): Promise<PetView>
+    adopt(species: PetSpecies, name: string): Promise<PetView>
+    rename(name: string): Promise<PetView>
+    buy(itemId: string): Promise<PetView>
+    /** null takes off whatever is in the slot. */
+    equip(slot: PetSlot, itemId: string | null): Promise<PetView>
   }
   data: {
     openFolder(): Promise<void>
@@ -142,6 +154,7 @@ export const API_METHODS = {
   ],
   stats: ['dashboard'],
   fun: ['pool', 'record', 'badges'],
+  pet: ['get', 'adopt', 'rename', 'buy', 'equip'],
   data: [
     'openFolder',
     'backupNow',

@@ -106,7 +106,7 @@ describe('schema', () => {
   it('adds them to a database from before the games, keeping its words', () => {
     const { db } = setup()
     // Back to version 3, as on an iPad that last ran before the games existed.
-    db.exec('DROP TABLE game_rounds; DROP TABLE badges')
+    db.exec('DROP TABLE game_rounds; DROP TABLE badges; DROP TABLE pet; DROP TABLE pet_items')
     db.pragma('user_version = 3')
     const words = db.prepare('SELECT * FROM words ORDER BY id').all()
 

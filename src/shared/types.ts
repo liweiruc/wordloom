@@ -627,3 +627,73 @@ export interface BadgeBook {
   /** Earned by this check, to be celebrated. */
   newlyEarned: BadgeId[]
 }
+
+// ---------- the pet ----------
+
+export const PET_SPECIES = ['cat', 'dog', 'rabbit', 'fox', 'panda', 'penguin'] as const
+export type PetSpecies = (typeof PET_SPECIES)[number]
+
+export const PET_SLOTS = ['hat', 'face', 'neck', 'hand', 'background'] as const
+export type PetSlot = (typeof PET_SLOTS)[number]
+
+export interface PetItem {
+  id: string
+  slot: PetSlot
+  emoji: string
+  /** In stars. */
+  price: number
+}
+
+/** The shop, cheapest first within each slot. Names are given where they are shown. */
+export const PET_ITEMS: PetItem[] = [
+  { id: 'bow', slot: 'hat', emoji: '🎀', price: 15 },
+  { id: 'cap', slot: 'hat', emoji: '🧢', price: 20 },
+  { id: 'top-hat', slot: 'hat', emoji: '🎩', price: 30 },
+  { id: 'grad-cap', slot: 'hat', emoji: '🎓', price: 60 },
+  { id: 'crown', slot: 'hat', emoji: '👑', price: 120 },
+  { id: 'glasses', slot: 'face', emoji: '👓', price: 25 },
+  { id: 'sunglasses', slot: 'face', emoji: '🕶️', price: 40 },
+  { id: 'scarf', slot: 'neck', emoji: '🧣', price: 25 },
+  { id: 'beads', slot: 'neck', emoji: '📿', price: 35 },
+  { id: 'medal', slot: 'neck', emoji: '🏅', price: 70 },
+  { id: 'lollipop', slot: 'hand', emoji: '🍭', price: 10 },
+  { id: 'balloon', slot: 'hand', emoji: '🎈', price: 15 },
+  { id: 'ball', slot: 'hand', emoji: '⚽', price: 20 },
+  { id: 'kite', slot: 'hand', emoji: '🪁', price: 35 },
+  { id: 'wand', slot: 'hand', emoji: '🪄', price: 50 },
+  { id: 'garden', slot: 'background', emoji: '🌸', price: 50 },
+  { id: 'snow', slot: 'background', emoji: '❄️', price: 60 },
+  { id: 'beach', slot: 'background', emoji: '🌊', price: 80 },
+  { id: 'castle', slot: 'background', emoji: '🏰', price: 120 },
+  { id: 'space', slot: 'background', emoji: '🌌', price: 150 }
+]
+
+/** Stars a new pet comes with. */
+export const PET_WELCOME_STARS = 20
+/** Game rounds a study day whose stars count. */
+export const GAME_STAR_ROUNDS = 5
+
+export interface PetView {
+  pet: {
+    species: PetSpecies
+    name: string
+    equipped: Partial<Record<PetSlot, string>>
+    createdAt: number
+  } | null
+  stars: {
+    /** What can be spent; never below 0. */
+    balance: number
+    /** Earned this study day. */
+    today: number
+    /** Game rounds left today that still earn stars. */
+    gameRoundsLeft: number
+  }
+  owned: string[]
+  studiedToday: boolean
+}
+
+/** What a finished game brings: stickers, and the stars that round added. */
+export interface GameReward {
+  badges: BadgeBook
+  stars: number
+}

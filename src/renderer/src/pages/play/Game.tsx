@@ -1,7 +1,7 @@
 import { Star, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import type { BadgeId, DisplaySettings, GameWord } from '../../../../shared/types'
+import type { BadgeId, DisplaySettings, GameWord, PetView } from '../../../../shared/types'
 import { Confetti } from '../../components/Confetti'
 import { Button, Kbd, Spinner } from '../../components/ui'
 import { api, errorText } from '../../lib/api'
@@ -70,13 +70,45 @@ function Start({ meta, onStart }: { meta: GameMeta; onStart(): void }): React.JS
   )
 }
 
+/** The stars a finished round brought, once the app has saved it. */
+interface Reward {
+  stars: number
+  pet: PetView
+}
+
+function RewardLine({
+  reward,
+  earned
+}: {
+  reward: Reward | null
+  earned: number
+}): React.JSX.Element | null {
+  if (!reward?.pet.pet) return null
+  if (reward.stars > 0) {
+    return (
+      <p className="animate-pop mt-3 text-2xl font-semibold text-accent-text">
+        {t('+{n} 颗星星', { n: reward.stars })} ⭐
+      </p>
+    )
+  }
+  // Stars earned, but past today's paying rounds.
+  if (earned > 0 && reward.pet.stars.gameRoundsLeft === 0) {
+    return (
+      <p className="mt-3 text-sm text-ink-2">{t('今天的游戏星星领完啦，复习还能继续赚星星。')}</p>
+    )
+  }
+  return null
+}
+
 function End({
   meta,
   result,
+  reward,
   onAgain
 }: {
   meta: GameMeta
   result: GameResult
+  reward: Reward | null
   onAgain(): void
 }): React.JSX.Element {
   const earned = stars(meta.id, result)
@@ -100,6 +132,7 @@ function End({
           ? t('得分 {score} / {total}', { score: result.score, total: result.total })
           : t('答对 {n} 个', { n: result.score })}
       </p>
+      <RewardLine reward={reward} earned={earned} />
       {result.missed.length > 0 && (
         <div className="mx-auto mt-8 max-w-xl text-left">
           <div className="mb-2 text-sm text-ink-2">{t('这些词再看一眼：')}</div>
@@ -142,6 +175,7 @@ export default function Game(): React.JSX.Element {
   const [result, setResult] = useState<GameResult | null>(null)
   const [round, setRound] = useState(0)
   const [fresh, setFresh] = useState<BadgeId[]>([])
+  const [reward, setReward] = useState<Reward | null>(null)
   const startedAt = useRef(0)
 
   // A fresh draw of words for every round.
@@ -186,6 +220,7 @@ export default function Game(): React.JSX.Element {
     (r: GameResult) => {
       if (!meta) return
       setResult(r)
+      setReward(null)
       setPhase('end')
       sfx('cheer')
       api.fun
@@ -195,7 +230,10 @@ export default function Game(): React.JSX.Element {
           total: r.total,
           durationMs: performance.now() - startedAt.current
         })
-        .then((book) => setFresh(book.newlyEarned))
+        .then(async ({ badges, stars: added }) => {
+          setReward({ stars: added, pet: await api.pet.get() })
+          setFresh(badges.newlyEarned)
+        })
         .catch((err) => toast(errorText(err), 'error'))
     },
     [meta, sfx, toast]
@@ -232,7 +270,8 @@ export default function Game(): React.JSX.Element {
       </div>
     )
   else if (phase === 'start') body = <Start meta={meta} onStart={start} />
-  else if (phase === 'end' && result) body = <End meta={meta} result={result} onAgain={again} />
+  else if (phase === 'end' && result)
+    body = <End meta={meta} result={result} reward={reward} onAgain={again} />
   else
     body = (
       <GameBody

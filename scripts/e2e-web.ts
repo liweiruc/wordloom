@@ -206,6 +206,26 @@ async function main(): Promise<void> {
     await page.getByRole('link', { name: '乐园' }).click()
     await page.waitForSelector('text=60秒挑战')
     check(await keepStickers(), 'studying earned no stickers')
+
+    // ---- the pet: adopt one, spend the welcome stars on a bow ----
+    await page.getByRole('heading', { name: '领养一只小精灵' }).waitFor()
+    await shot(page, '06-pet-adopt')
+    await page.getByRole('button', { name: /小猫/ }).click()
+    await page.getByLabel('名字').fill('小咪')
+    await page.getByRole('button', { name: '领养', exact: true }).click()
+    await page.getByRole('button', { name: '小咪' }).waitFor()
+    await page.getByRole('button', { name: /15 买/ }).click()
+    await page.getByRole('button', { name: '取下' }).waitFor()
+    const pet = await page.evaluate(() => (window as unknown as Bridge).api.pet.get())
+    check(
+      pet.pet?.equipped.hat === 'bow' && pet.stars.balance === 5,
+      `the bow was not bought and worn: ${JSON.stringify(pet)}`
+    )
+    await page.waitForTimeout(3200) // the purchase's confetti
+    await shot(page, '06-pet')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await shot(page, '06-pet-dark')
+    await page.emulateMedia({ colorScheme: 'light' })
     await page.waitForSelector('text=贴纸册')
     await page.mouse.wheel(0, 2000)
     await shot(page, '06a-play')

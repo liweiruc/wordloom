@@ -17,6 +17,7 @@ import {
   type AnswerResult,
   type BadgeId,
   type DisplaySettings,
+  type PetView,
   type Grade,
   type SessionSummary,
   type StudyCardContent,
@@ -37,6 +38,7 @@ import { diffChars } from '../lib/diff'
 import { formatDuration, percent } from '../lib/format'
 import { useSfx } from '../lib/sfx'
 import { speak } from '../lib/speech'
+import { PetAvatar } from './play/Pet'
 import { NewStickers } from './play/Stickers'
 
 /** A run this long earns a combo badge and its sound. */
@@ -548,6 +550,7 @@ function DoneCard({
   const { toast } = useApp()
   const celebrate = summary.reviewed > 0
   const [fresh, setFresh] = useState<BadgeId[]>([])
+  const [pet, setPet] = useState<PetView | null>(null)
   useEffect(() => {
     if (!celebrate) return
     sfx('cheer')
@@ -556,6 +559,12 @@ function DoneCard({
       .badges()
       .then((book) => {
         if (!cancelled) setFresh(book.newlyEarned)
+      })
+      .catch((err) => toast(errorText(err), 'error'))
+    api.pet
+      .get()
+      .then((view) => {
+        if (!cancelled) setPet(view)
       })
       .catch((err) => toast(errorText(err), 'error'))
     return () => {
@@ -568,7 +577,16 @@ function DoneCard({
     <div className="animate-fade-in text-center">
       {celebrate && <Confetti />}
       {fresh.length > 0 && <NewStickers ids={fresh} onClose={() => setFresh([])} />}
-      <PartyPopper size={44} className="mx-auto text-accent-text" />
+      {pet?.pet ? (
+        <div className="flex flex-col items-center">
+          <PetAvatar view={pet} size={120} />
+          <div className="animate-pop mt-3 text-xl font-semibold text-accent-text">
+            {t('今天 +{n} 颗星星', { n: pet.stars.today })} ⭐
+          </div>
+        </div>
+      ) : (
+        <PartyPopper size={44} className="mx-auto text-accent-text" />
+      )}
       <h1 className="mt-4 text-3xl font-semibold">
         {summary.reviewed > 0 ? t('这一轮完成了') : t('现在没有要学的卡片')}
       </h1>

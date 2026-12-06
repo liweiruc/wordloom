@@ -89,10 +89,4 @@ export interface GameResult {
   missed: GameWord[]
 }
 
-/** 0–3 stars for a result. */
-export function stars(game: GameId, r: GameResult): number {
-  if (game === 'sprint') return r.score >= 20 ? 3 : r.score >= 12 ? 2 : r.score >= 5 ? 1 : 0
-  if (r.total === 0) return 0
-  const ratio = r.score / r.total
-  return ratio >= 0.9 ? 3 : ratio >= 0.6 ? 2 : ratio >= 0.3 ? 1 : 0
-}
+export { stars } from '../../../../shared/stars'

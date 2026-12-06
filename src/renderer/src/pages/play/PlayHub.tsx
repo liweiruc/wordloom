@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { BadgeBook, BadgeId } from '../../../../shared/types'
+import type { BadgeBook, BadgeId, PetView } from '../../../../shared/types'
 import { Page } from '../../components/ui'
 import { api, errorText } from '../../lib/api'
 import { t } from '../../lib/i18n'
 import { useApp } from '../../lib/useApp'
 import { GAMES } from './meta'
+import { PetSection } from './Pet'
 import { NewStickers, StickerBook } from './Stickers'
 
 export default function PlayHub(): React.JSX.Element {
   const { toast } = useApp()
   const [book, setBook] = useState<BadgeBook | null>(null)
   const [fresh, setFresh] = useState<BadgeId[]>([])
+  const [pet, setPet] = useState<PetView | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -21,6 +23,12 @@ export default function PlayHub(): React.JSX.Element {
         if (cancelled) return
         setBook(b)
         setFresh(b.newlyEarned)
+      })
+      .catch((err) => toast(errorText(err), 'error'))
+    api.pet
+      .get()
+      .then((v) => {
+        if (!cancelled) setPet(v)
       })
       .catch((err) => toast(errorText(err), 'error'))
     return () => {
@@ -36,6 +44,12 @@ export default function PlayHub(): React.JSX.Element {
           {t('用学过的词玩小游戏。游戏是额外练习，不影响复习计划。')}
         </p>
       </div>
+
+      {pet && (
+        <div className="mb-8">
+          <PetSection view={pet} onChange={setPet} />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4">
         {GAMES.map((g) => (

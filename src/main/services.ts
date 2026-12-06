@@ -7,6 +7,7 @@ import { autoBackup, checkDatabaseFile } from './data/backup'
 import { exportCsv, exportJson } from './data/export'
 import { checkBadges } from './fun/badges'
 import { gamePool, recordGame } from './fun/games'
+import { adoptPet, buyItem, equipItem, petView, renamePet, roundStars } from './fun/pet'
 import { commitImport } from './import/commit'
 import { buildPreview } from './import/preview'
 import {
@@ -324,11 +325,38 @@ export function createServices(deps: ServiceDeps): {
       },
       async record(round) {
         const now = Date.now()
+        const { dayStartHour } = settings.study
         recordGame(db, round, now)
-        return checkBadges(db, settings.study.dayStartHour, now)
+        return {
+          badges: checkBadges(db, dayStartHour, now),
+          stars: roundStars(db, round, dayStartHour, now)
+        }
       },
       async badges() {
         return checkBadges(db, settings.study.dayStartHour, Date.now())
+      }
+    },
+
+    pet: {
+      async get() {
+        return petView(db, settings.study.dayStartHour, Date.now())
+      },
+      async adopt(species, name) {
+        adoptPet(db, species, name, Date.now())
+        return petView(db, settings.study.dayStartHour, Date.now())
+      },
+      async rename(name) {
+        renamePet(db, name)
+        return petView(db, settings.study.dayStartHour, Date.now())
+      },
+      async buy(itemId) {
+        const now = Date.now()
+        buyItem(db, itemId, settings.study.dayStartHour, now)
+        return petView(db, settings.study.dayStartHour, now)
+      },
+      async equip(slot, itemId) {
+        equipItem(db, slot, itemId)
+        return petView(db, settings.study.dayStartHour, Date.now())
       }
     },
 

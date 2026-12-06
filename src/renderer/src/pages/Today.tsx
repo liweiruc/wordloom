@@ -15,6 +15,7 @@ import { t } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { formatDuration, formatToday, percent } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
+import { PetAvatar } from './play/Pet'
 
 function GenerationNotice(): React.JSX.Element | null {
   const { enrich, refreshEnrich } = useApp()
@@ -94,6 +95,7 @@ export default function Today(): React.JSX.Element {
   const { enrich } = useApp()
   const overview = useAsync(() => api.study.overview(), [])
   const session = useAsync(() => api.study.current(), [])
+  const pet = useAsync(() => api.pet.get(), [])
   const { reload } = overview
 
   // Freshly generated words become new cards: keep the counts current while generation runs.
@@ -112,12 +114,36 @@ export default function Today(): React.JSX.Element {
           <div className="text-sm text-ink-2">{formatToday()}</div>
           <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">{t('复习')}</h1>
         </div>
-        {o && o.streak > 0 && (
-          <div className="flex items-center gap-1.5 rounded-lg bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent-text">
-            <Flame size={16} />
-            {t('连续学习 {n} 天', { n: o.streak })}
-          </div>
-        )}
+        <div className="flex items-center gap-4">
+          {o && o.streak > 0 && (
+            <div className="flex items-center gap-1.5 rounded-lg bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent-text">
+              <Flame size={16} />
+              {t('连续学习 {n} 天', { n: o.streak })}
+            </div>
+          )}
+          {pet.data?.pet ? (
+            <div className="flex items-center gap-3">
+              <div className="text-right text-sm">
+                <div className="font-semibold">⭐ {pet.data.stars.balance}</div>
+                <div className="text-ink-2">
+                  {pet.data.studiedToday
+                    ? t('{name}今天很开心！', { name: pet.data.pet.name })
+                    : t('复习一下，{name}就醒啦', { name: pet.data.pet.name })}
+                </div>
+              </div>
+              <PetAvatar view={pet.data} size={72} />
+            </div>
+          ) : (
+            pet.data && (
+              <Link
+                to="/play"
+                className="rounded-lg border border-dashed border-[var(--border)] px-3 py-1.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink"
+              >
+                🥚 {t('去乐园领养小精灵')}
+              </Link>
+            )
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-5">
