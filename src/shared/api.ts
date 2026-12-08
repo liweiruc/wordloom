@@ -18,8 +18,9 @@ import type {
   LookupHistoryItem,
   LookupResult,
   ParsePreview,
-  PetSlot,
-  PetSpecies,
+  GiftOpened,
+  PetItemId,
+  PetTone,
   PetView,
   SensePatch,
   SessionSummary,
@@ -105,11 +106,14 @@ export interface WordloomApi {
   }
   pet: {
     get(): Promise<PetView>
-    adopt(species: PetSpecies, name: string): Promise<PetView>
+    adopt(tone: PetTone, name: string): Promise<PetView>
     rename(name: string): Promise<PetView>
-    buy(itemId: string): Promise<PetView>
-    /** null takes off whatever is in the slot. */
-    equip(slot: PetSlot, itemId: string | null): Promise<PetView>
+    paint(tone: PetTone): Promise<PetView>
+    /** Buys something and puts it on. */
+    buy(item: PetItemId): Promise<PetView>
+    /** Everything it wears from now on; what is not in the list comes off. */
+    wear(items: PetItemId[]): Promise<PetView>
+    openGift(): Promise<GiftOpened>
   }
   data: {
     openFolder(): Promise<void>
@@ -154,7 +158,7 @@ export const API_METHODS = {
   ],
   stats: ['dashboard'],
   fun: ['pool', 'record', 'badges'],
-  pet: ['get', 'adopt', 'rename', 'buy', 'equip'],
+  pet: ['get', 'adopt', 'rename', 'paint', 'buy', 'wear', 'openGift'],
   data: [
     'openFolder',
     'backupNow',

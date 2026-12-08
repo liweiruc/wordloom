@@ -11,6 +11,7 @@ import SettingsPage from './pages/Settings'
 import Stats from './pages/Stats'
 import Study from './pages/Study'
 import Today from './pages/Today'
+import Wardrobe from './pages/Wardrobe'
 import WordDetail from './pages/WordDetail'
 
 function Shell(): React.JSX.Element {
@@ -30,6 +31,7 @@ function Shell(): React.JSX.Element {
           <Route path="/lookup" element={<Lookup />} />
           <Route path="/review" element={<Today />} />
           <Route path="/play" element={<PlayHub />} />
+          <Route path="/wardrobe" element={<Wardrobe />} />
           <Route path="/library" element={<Library />} />
           <Route path="/words/:id" element={<WordDetail />} />
           <Route path="/import" element={<ImportPage />} />

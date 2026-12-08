@@ -58,6 +58,14 @@ const count = (n: unknown): number =>
 export function recordGame(db: DB, round: GameRound, now: number): void {
   if (!GAME_IDS.includes(round.game)) throw new Error('没有这个游戏。')
   db.prepare(
-    'INSERT INTO game_rounds (game, score, total, duration_ms, played_at) VALUES (?, ?, ?, ?, ?)'
-  ).run(round.game, count(round.score), count(round.total), count(round.durationMs), now)
+    `INSERT INTO game_rounds (game, score, total, best_run, duration_ms, played_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(
+    round.game,
+    count(round.score),
+    count(round.total),
+    count(round.bestRun),
+    count(round.durationMs),
+    now
+  )
 }

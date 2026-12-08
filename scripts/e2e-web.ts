@@ -2,7 +2,7 @@
 //   npm run e2e:web -- [screenshot-dir]
 // Serves dist-web under /wordloom/, as GitHub Pages does, and drives it in Microsoft Edge at
 // iPad sizes: restores a database written the way the Windows app writes it through 设置 →
-// 从文件恢复, studies, imports a GBK file and pastes an entry, looks a word up, backs up and
+// 从文件恢复, adopts the pet and dresses it, studies, imports a GBK file and pastes an entry, looks a word up, backs up and
 // restores, exports, reloads offline, opens a second tab, and checks that the API key never
 // reaches an export.
 /// <reference lib="dom" />
@@ -14,6 +14,8 @@ import { chromium, type Page } from 'playwright-core'
 import { preview } from 'vite'
 import { openDatabase } from '../src/main/db/connection'
 import type { WordloomApi } from '../src/shared/api'
+import { GIFT_STARS, type PetView } from '../src/shared/types'
+import { petDrawn } from './e2e-pet'
 import { CHAT_ENTRIES, chatReply, seed } from './e2e-seed'
 
 // The API the web app's bridge puts on window. page.evaluate callbacks run inside the page,
@@ -45,6 +47,9 @@ function countWords(file: string): number {
   db.close()
   return n
 }
+
+const getPet = (page: Page): Promise<PetView> =>
+  page.evaluate(() => (window as unknown as Bridge).api.pet.get())
 
 async function wordTotal(page: Page): Promise<number> {
   return page.evaluate(async () => {
@@ -110,7 +115,51 @@ async function main(): Promise<void> {
     await page.waitForSelector('text=/开始学习|继续学习/')
     await shot(page, '02-today')
 
-    // ---- study a few cards ----
+    // ---- the pet: adopt one, try a bow on and spend the welcome stars on it ----
+    await page.getByRole('link', { name: '领养一只泡泡团子' }).click()
+    await page.getByRole('heading', { name: '领养一只泡泡团子' }).waitFor()
+    check(await petDrawn(page, 'Bubo'), 'the pet to adopt was not drawn')
+    await page.getByRole('button', { name: '浅蓝' }).click()
+    await shot(page, '02a-adopt')
+    await page.getByLabel('名字').fill('团团')
+    await page.getByRole('button', { name: '领养', exact: true }).click()
+    await page.getByRole('heading', { name: '团团的衣橱' }).waitFor()
+    await page.getByRole('button', { name: /薄星云披风/ }).click()
+    await page.getByRole('button', { name: '还差 50 颗星星' }).waitFor()
+    await page.waitForTimeout(900)
+    await shot(page, '02b-try-on')
+    await page.getByRole('button', { name: /小蝴蝶结/ }).click()
+    await page.getByRole('button', { name: '15 颗星星买下' }).click()
+    await page.waitForSelector('text=谢谢你！已经放进衣橱了。')
+    const bought = await getPet(page)
+    check(
+      bought.pet?.tone === 'sky' &&
+        bought.pet.wearing.join() === 'bow' &&
+        bought.stars.balance === 5,
+      `the bow was not bought and worn: ${JSON.stringify(bought)}`
+    )
+    await page.getByRole('button', { name: /我的衣橱/ }).click()
+    await page.getByRole('button', { name: /小蝴蝶结/ }).click()
+    await page.waitForSelector('text=收着')
+    check((await getPet(page)).pet?.wearing.length === 0, 'the bow did not come off')
+    await page.getByRole('button', { name: /小蝴蝶结/ }).click()
+    await page.waitForSelector('text=穿着')
+    check((await getPet(page)).pet?.wearing.join() === 'bow', 'the bow did not go back on')
+    const broken = await page.evaluate(
+      () => [...document.images].filter((i) => i.complete && i.naturalWidth === 0).length
+    )
+    check(broken === 0, `${broken} pictures in the wardrobe did not load`)
+    await page.waitForTimeout(1500)
+    await shot(page, '02c-wardrobe')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await shot(page, '02d-wardrobe-dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.getByRole('link', { name: '复习', exact: true }).click()
+    await page.waitForSelector('text=/开始学习|继续学习/')
+    check(await petDrawn(page, '团团'), 'the pet was not drawn on the review page')
+    await shot(page, '02e-today-pet')
+
+    // ---- study the round to its end, every answer right ----
     await page.getByRole('button', { name: /开始学习|继续学习/ }).click()
     await page.waitForFunction(
       () =>
@@ -118,7 +167,7 @@ async function main(): Promise<void> {
         document.querySelector('input[aria-label="答案"]') !== null
     )
     let answered = 0
-    for (let guard = 0; answered < 3 && guard < 10; guard++) {
+    for (let guard = 0; guard < 60; guard++) {
       const step = await page.evaluate(() => (window as unknown as Bridge).api.study.current())
       if (!step || step.kind === 'done') break
       if (step.kind === 'intro') {
@@ -127,18 +176,66 @@ async function main(): Promise<void> {
         await page.waitForTimeout(150)
         continue
       }
-      if (answered === 0) await shot(page, '03-cloze')
+      if (answered === 0) {
+        check(await petDrawn(page, '团团'), 'the pet was not drawn beside the card')
+        await shot(page, '03-cloze')
+      }
       await page.getByLabel('答案').fill(step.card.example.cloze.join(' '))
       await page.keyboard.press('Enter')
       await page.waitForSelector('text=建议 · Enter')
-      if (answered === 0) await shot(page, '04-verdict')
+      if (answered === 4) {
+        await page.waitForSelector('text=连对 5 个，太厉害了！')
+        await page.waitForSelector('text=/再送你 \\d 颗星星/')
+        await shot(page, '04c-five-in-a-row')
+      }
+      if (answered === 0) {
+        await shot(page, '04-verdict')
+        await page.setViewportSize(PORTRAIT)
+        await shot(page, '04a-verdict-portrait')
+        await page.setViewportSize(LANDSCAPE)
+      }
       await page.keyboard.press('Enter')
       await page.waitForTimeout(150)
       answered++
     }
-    check(answered === 3, `answered ${answered} cards, expected 3`)
-    await page.getByRole('button', { name: /结束/ }).click()
-    await page.getByRole('link', { name: '导入' }).waitFor()
+    check(answered >= 5, `answered ${answered} cards, expected at least 5`)
+
+    // ---- the present for studying today ----
+    // The seed's six weeks of study earn stickers the first time they are checked.
+    const keepStickers = async (): Promise<boolean> => {
+      const dialog = page.getByRole('dialog', { name: '获得新贴纸！' })
+      const shown = await dialog
+        .waitFor({ timeout: 3000 })
+        .then(() => true)
+        .catch(() => false)
+      if (shown) {
+        await page.waitForTimeout(500)
+        await shot(page, `06-stickers-${Date.now()}`)
+        await dialog.getByRole('button', { name: /收下/ }).click()
+        await dialog.waitFor({ state: 'detached' })
+      }
+      return shown
+    }
+    const before = await getPet(page)
+    check(before.stars.balance >= 5 + answered + 1, 'the right answers brought too few stars')
+    await page.waitForSelector('text=这一轮完成了')
+    check(await keepStickers(), 'studying earned no stickers')
+    await page.getByRole('button', { name: '打开今天的礼物' }).waitFor()
+    await page.waitForTimeout(500)
+    await shot(page, '04b-present')
+    // It floats up and down, which a plain click would wait out.
+    await page.getByRole('button', { name: '打开今天的礼物' }).click({ force: true })
+    await page.waitForSelector('text=/礼物里有 \\d 颗星星！/')
+    const after = await getPet(page)
+    const gift = after.stars.balance - before.stars.balance
+    check(
+      gift >= GIFT_STARS.min && gift <= GIFT_STARS.max && !after.giftReady,
+      `the present brought ${gift} stars`
+    )
+    await page.waitForTimeout(3000) // the confetti
+    await shot(page, '04d-done')
+    await page.getByRole('link', { name: '给团团换装' }).click()
+    await page.getByRole('heading', { name: '团团的衣橱' }).waitFor()
 
     // ---- import a GBK file through 选择文件 ----
     const gbk = join(work, 'gbk-words.txt')
@@ -188,44 +285,11 @@ async function main(): Promise<void> {
     await shot(page, '06-lookup')
 
     // ---- 乐园: each game started and played to its end screen, wrong answers and all ----
-    // The seed's six weeks of study earn stickers the first time 乐园 checks them.
-    const keepStickers = async (): Promise<boolean> => {
-      const dialog = page.getByRole('dialog', { name: '获得新贴纸！' })
-      const shown = await dialog
-        .waitFor({ timeout: 3000 })
-        .then(() => true)
-        .catch(() => false)
-      if (shown) {
-        await page.waitForTimeout(500)
-        await shot(page, `06-stickers-${Date.now()}`)
-        await dialog.getByRole('button', { name: /收下/ }).click()
-        await dialog.waitFor({ state: 'detached' })
-      }
-      return shown
-    }
     await page.getByRole('link', { name: '乐园' }).click()
     await page.waitForSelector('text=60秒挑战')
-    check(await keepStickers(), 'studying earned no stickers')
 
-    // ---- the pet: adopt one, spend the welcome stars on a bow ----
-    await page.getByRole('heading', { name: '领养一只小精灵' }).waitFor()
-    await shot(page, '06-pet-adopt')
-    await page.getByRole('button', { name: /小猫/ }).click()
-    await page.getByLabel('名字').fill('小咪')
-    await page.getByRole('button', { name: '领养', exact: true }).click()
-    await page.getByRole('button', { name: '小咪' }).waitFor()
-    await page.getByRole('button', { name: /15 买/ }).click()
-    await page.getByRole('button', { name: '取下' }).waitFor()
-    const pet = await page.evaluate(() => (window as unknown as Bridge).api.pet.get())
-    check(
-      pet.pet?.equipped.hat === 'bow' && pet.stars.balance === 5,
-      `the bow was not bought and worn: ${JSON.stringify(pet)}`
-    )
-    await page.waitForTimeout(3200) // the purchase's confetti
-    await shot(page, '06-pet')
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await shot(page, '06-pet-dark')
-    await page.emulateMedia({ colorScheme: 'light' })
+    check(await petDrawn(page, '团团'), 'the pet was not drawn on 乐园')
+    await shot(page, '06-play-top')
     await page.waitForSelector('text=贴纸册')
     await page.mouse.wheel(0, 2000)
     await shot(page, '06a-play')
@@ -317,6 +381,8 @@ async function main(): Promise<void> {
     await page.setViewportSize(PORTRAIT)
     const pages: [string, string, string][] = [
       ['复习', 'text=/开始学习|继续学习|今天已复习/', '09-portrait-today'],
+      ['乐园', 'text=贴纸册', '09a-portrait-play'],
+      ['衣橱', 'text=团团的衣橱', '09b-portrait-wardrobe'],
       ['词库', 'text=义项进度', '10-portrait-library'],
       ['统计', 'text=学习日历', '11-portrait-stats'],
       ['设置', 'text=DeepSeek', '12-portrait-settings']

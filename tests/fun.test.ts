@@ -4,7 +4,7 @@ import { migrate, SCHEMA_VERSION } from '../src/main/db/migrations'
 import { checkBadges } from '../src/main/fun/badges'
 import { gamePool, recordGame } from '../src/main/fun/games'
 import type { BadgeBook, BadgeId } from '../src/shared/types'
-import { seedWords } from './helpers'
+import { dropFun, seedWords } from './helpers'
 
 const T0 = new Date(2026, 9, 25, 10, 0, 0).getTime()
 
@@ -74,8 +74,8 @@ describe('recordGame', () => {
     study(db, ids.alpha, 5)
     const cards = db.prepare('SELECT * FROM cards ORDER BY id').all()
 
-    recordGame(db, { game: 'listen', score: 8.4, total: 10, durationMs: 61234.5 }, T0)
-    recordGame(db, { game: 'sprint', score: -3, total: 0, durationMs: 60000 }, T0 + 1)
+    recordGame(db, { game: 'listen', score: 8.4, total: 10, bestRun: 0, durationMs: 61234.5 }, T0)
+    recordGame(db, { game: 'sprint', score: -3, total: 0, bestRun: 0, durationMs: 60000 }, T0 + 1)
 
     expect(db.prepare('SELECT game, score, total, duration_ms FROM game_rounds').all()).toEqual([
       { game: 'listen', score: 8, total: 10, duration_ms: 61235 },
@@ -88,7 +88,7 @@ describe('recordGame', () => {
   it('refuses a game that does not exist', () => {
     const { db } = setup()
     expect(() =>
-      recordGame(db, { game: 'chess' as never, score: 1, total: 1, durationMs: 1 }, T0)
+      recordGame(db, { game: 'chess' as never, score: 1, total: 1, bestRun: 0, durationMs: 1 }, T0)
     ).toThrow()
   })
 })
@@ -106,14 +106,14 @@ describe('schema', () => {
   it('adds them to a database from before the games, keeping its words', () => {
     const { db } = setup()
     // Back to version 3, as on an iPad that last ran before the games existed.
-    db.exec('DROP TABLE game_rounds; DROP TABLE badges; DROP TABLE pet; DROP TABLE pet_items')
+    dropFun(db)
     db.pragma('user_version = 3')
     const words = db.prepare('SELECT * FROM words ORDER BY id').all()
 
     migrate(db)
     expect(db.pragma('user_version', { simple: true })).toBe(SCHEMA_VERSION)
     expect(db.prepare('SELECT * FROM words ORDER BY id').all()).toEqual(words)
-    recordGame(db, { game: 'match', score: 6, total: 6, durationMs: 1 }, T0)
+    recordGame(db, { game: 'match', score: 6, total: 6, bestRun: 0, durationMs: 1 }, T0)
     expect(db.prepare('SELECT COUNT(*) AS n FROM game_rounds').get()).toEqual({ n: 1 })
   })
 })
@@ -215,13 +215,13 @@ describe('checkBadges', () => {
 
   it('rewards games: the first one, perfect rounds and a fast minute', () => {
     const { db } = setup()
-    recordGame(db, { game: 'listen', score: 4, total: 4, durationMs: 1 }, NOW)
+    recordGame(db, { game: 'listen', score: 4, total: 4, bestRun: 0, durationMs: 1 }, NOW)
     let book = checkBadges(db, 4, NOW)
     expect(book.newlyEarned).toEqual(['game-first'])
 
-    recordGame(db, { game: 'listen', score: 10, total: 10, durationMs: 1 }, NOW)
-    recordGame(db, { game: 'match', score: 5, total: 6, durationMs: 1 }, NOW)
-    recordGame(db, { game: 'sprint', score: 21, total: 0, durationMs: 60_000 }, NOW)
+    recordGame(db, { game: 'listen', score: 10, total: 10, bestRun: 0, durationMs: 1 }, NOW)
+    recordGame(db, { game: 'match', score: 5, total: 6, bestRun: 0, durationMs: 1 }, NOW)
+    recordGame(db, { game: 'sprint', score: 21, total: 0, bestRun: 0, durationMs: 60_000 }, NOW)
     book = checkBadges(db, 4, NOW)
     expect(book.newlyEarned.sort()).toEqual(['listen-perfect', 'sprint-20'])
     expect(status(book, 'games-20')).toMatchObject({ have: 4, need: 20 })

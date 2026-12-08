@@ -4,6 +4,7 @@ import {
   CircleX,
   Lightbulb,
   PartyPopper,
+  Shirt,
   TriangleAlert,
   Undo2,
   X
@@ -17,18 +18,22 @@ import {
   type AnswerResult,
   type BadgeId,
   type DisplaySettings,
-  type PetView,
   type Grade,
+  type PetView,
   type SessionSummary,
   type StudyCardContent,
   type StudyProgress,
   type StudyStep
 } from '../../../shared/types'
 import { letterHint } from '../../../shared/cloze'
+import { Bubo } from '../components/Bubo'
 import { Chinese } from '../components/Chinese'
+import { WithCompanion } from '../components/Companion'
 import { Confetti } from '../components/Confetti'
 import { ClozeSentence, MarkedSentence } from '../components/Cloze'
+import { GiftBubble } from '../components/Gift'
 import { SpeakButton } from '../components/SpeakButton'
+import { StarCount } from '../components/StarCount'
 import { Synonyms } from '../components/Synonyms'
 import { Badge, Button, Kbd, Spinner } from '../components/ui'
 import { api, errorText } from '../lib/api'
@@ -36,9 +41,15 @@ import { t, tm } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { diffChars } from '../lib/diff'
 import { formatDuration, percent } from '../lib/format'
+import {
+  answerReaction,
+  greeting,
+  hintReaction,
+  useReactions,
+  type ReactionPlan
+} from '../lib/reactions'
 import { useSfx } from '../lib/sfx'
 import { speak } from '../lib/speech'
-import { PetAvatar } from './play/Pet'
 import { NewStickers } from './play/Stickers'
 
 /** A run this long earns a combo badge and its sound. */
@@ -338,6 +349,7 @@ function ClozeCard({
   display,
   combo,
   canUndo,
+  react,
   onRate,
   onUndo
 }: {
@@ -346,6 +358,8 @@ function ClozeCard({
   /** Right answers in a row before this card. */
   combo: number
   canUndo: boolean
+  /** Has the pet react. */
+  react(plan: ReactionPlan): void
   onRate(grade: Grade): void
   onUndo(): void
 }): React.JSX.Element {
@@ -387,8 +401,10 @@ function ClozeCard({
       if (r.outcome === 'correct') {
         sfx('correct')
         if (combo + 1 >= COMBO_SHOW) sfx('combo', combo + 1)
+        if (r.bonus.run + r.bonus.comeback > 0) setTimeout(() => sfx('badge'), 600)
       } else if (r.outcome === 'typo' || r.outcome === 'wrong_form') sfx('near')
       else sfx('wrong')
+      react(answerReaction(r, combo + 1))
       if (display.autoSpeak) speak(r.expected, display)
     } catch (err) {
       toast(errorText(err), 'error')
@@ -397,12 +413,18 @@ function ClozeCard({
     }
   }
 
+  const hint = (): void => {
+    if (hints >= 2) return
+    setHints(hints + 1)
+    react(hintReaction(hints + 1))
+  }
+
   useKeys((e) => {
     const key = e.key.toLowerCase()
     if (!result) {
       if (e.ctrlKey && key === 'h') {
         e.preventDefault()
-        setHints((h) => Math.min(2, h + 1))
+        hint()
       } else if (e.ctrlKey && key === 'g') {
         e.preventDefault()
         void submit(true)
@@ -488,7 +510,7 @@ function ClozeCard({
           <div className="mt-5 flex items-center justify-center gap-3">
             <Button
               variant="ghost"
-              onClick={() => setHints((h) => Math.min(2, h + 1))}
+              onClick={hint}
               disabled={hints >= 2}
               icon={<Lightbulb size={16} />}
             >
@@ -536,12 +558,64 @@ function ClozeCard({
 
 // ---------- the end of a session ----------
 
+/** The pet at the end of a round, with the day's present if it has not been opened. */
+function DonePet({
+  view,
+  onChange
+}: {
+  view: PetView
+  onChange(view: PetView): void
+}): React.JSX.Element | null {
+  const { reaction, react } = useReactions()
+  const [opened, setOpened] = useState<number | null>(null)
+  const { pet, stars, giftReady, studiedToday } = view
+  useEffect(() => {
+    react({ mood: 'cheer', ms: 3000, sparks: 10 })
+  }, [react])
+  if (!pet) return null
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative">
+        <Bubo
+          tone={pet.tone}
+          wear={pet.wearing}
+          mood={studiedToday ? 'happy' : 'idle'}
+          reaction={reaction}
+          label={pet.name}
+          className="h-[260px] w-[300px]"
+        />
+        {giftReady && (
+          <GiftBubble
+            className="absolute top-2 -left-8"
+            onOpen={(gift) => {
+              setOpened(gift.stars)
+              onChange(gift.view)
+              react({ mood: 'cheer', ms: 2600, sparks: 12 })
+            }}
+          />
+        )}
+      </div>
+      <p role="status" className="text-lg font-semibold text-accent-text">
+        {giftReady
+          ? t('{name}准备了一个礼物，点开泡泡看看', { name: pet.name })
+          : opened !== null
+            ? t('礼物里有 {n} 颗星星！', { n: opened })
+            : t('今天 +{n} 颗星星', { n: stars.today })}
+      </p>
+    </div>
+  )
+}
+
 function DoneCard({
   summary,
+  pet,
+  onPet,
   onExit,
   onAgain
 }: {
   summary: SessionSummary
+  pet: PetView | null
+  onPet(view: PetView): void
   onExit(): void
   onAgain(): void
 }): React.JSX.Element {
@@ -550,7 +624,6 @@ function DoneCard({
   const { toast } = useApp()
   const celebrate = summary.reviewed > 0
   const [fresh, setFresh] = useState<BadgeId[]>([])
-  const [pet, setPet] = useState<PetView | null>(null)
   useEffect(() => {
     if (!celebrate) return
     sfx('cheer')
@@ -559,12 +632,6 @@ function DoneCard({
       .badges()
       .then((book) => {
         if (!cancelled) setFresh(book.newlyEarned)
-      })
-      .catch((err) => toast(errorText(err), 'error'))
-    api.pet
-      .get()
-      .then((view) => {
-        if (!cancelled) setPet(view)
       })
       .catch((err) => toast(errorText(err), 'error'))
     return () => {
@@ -578,12 +645,7 @@ function DoneCard({
       {celebrate && <Confetti />}
       {fresh.length > 0 && <NewStickers ids={fresh} onClose={() => setFresh([])} />}
       {pet?.pet ? (
-        <div className="flex flex-col items-center">
-          <PetAvatar view={pet} size={120} />
-          <div className="animate-pop mt-3 text-xl font-semibold text-accent-text">
-            {t('今天 +{n} 颗星星', { n: pet.stars.today })} ⭐
-          </div>
-        </div>
+        <DonePet view={pet} onChange={onPet} />
       ) : (
         <PartyPopper size={44} className="mx-auto text-accent-text" />
       )}
@@ -636,6 +698,13 @@ function DoneCard({
         <Button size="lg" onClick={onAgain}>
           {t('再看看有没有要学的')}
         </Button>
+        {pet?.pet && (
+          <Link to="/wardrobe">
+            <Button size="lg" icon={<Shirt size={18} />}>
+              {t('给{name}换装', { name: pet.pet.name })}
+            </Button>
+          </Link>
+        )}
         <Button size="lg" variant="primary" onClick={onExit}>
           {t('返回复习')}
         </Button>
@@ -671,6 +740,19 @@ export default function Study(): React.JSX.Element {
   const [step, setStep] = useState<StudyStep | null>(null)
   const [error, setError] = useState<string | null>(null)
   const busy = useRef(false)
+  const [pet, setPet] = useState<PetView | null>(null)
+  const [greeted, setGreeted] = useState(false)
+  const { reaction, react, hush } = useReactions()
+
+  // The pet is company, not the point: studying goes on without it if it cannot be read.
+  const loadPet = useCallback(
+    () =>
+      api.pet.get().catch((err) => {
+        console.warn('the pet could not be read', err)
+        return null
+      }),
+    []
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -678,7 +760,10 @@ export default function Study(): React.JSX.Element {
       try {
         const current = await api.study.current()
         const next = current && current.kind !== 'done' ? current : await api.study.start()
-        if (!cancelled) setStep(next)
+        const company = await loadPet()
+        if (cancelled) return
+        setPet(company)
+        setStep(next)
       } catch (err) {
         if (!cancelled) setError(errorText(err))
       }
@@ -686,21 +771,47 @@ export default function Study(): React.JSX.Element {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [loadPet])
+
+  // It greets once, after a moment: asleep, if nothing has been studied today, it wakes up.
+  const here = step !== null && step.kind !== 'done' && pet?.pet != null
+  const studiedBefore = pet?.studiedToday ?? false
+  useEffect(() => {
+    if (!here || greeted) return
+    const timer = setTimeout(() => {
+      setGreeted(true)
+      react(greeting(studiedBefore))
+    }, 900)
+    return () => clearTimeout(timer)
+  }, [here, greeted, studiedBefore, react])
+
+  // Too late for a greeting once an answer or a hint has had a reaction.
+  const respond = useCallback(
+    (plan: ReactionPlan) => {
+      setGreeted(true)
+      react(plan)
+    },
+    [react]
+  )
 
   const run = useCallback(
     async (action: () => Promise<StudyStep>) => {
       if (busy.current) return
       busy.current = true
       try {
-        setStep(await action())
+        const next = await action()
+        // An answer's stars count once it has been rated, and go again when it is undone.
+        const company = await loadPet()
+        hush()
+        if (company) setPet(company)
+        setStep(next)
       } catch (err) {
         toast(errorText(err), 'error')
       } finally {
         busy.current = false
       }
     },
-    [toast]
+    [toast, loadPet, hush]
   )
 
   const exit = useCallback(async () => {
@@ -743,6 +854,7 @@ export default function Study(): React.JSX.Element {
         display={display}
         combo={step.progress.combo}
         canUndo={step.canUndo}
+        react={respond}
         onRate={(g) => void run(() => api.study.rate(g))}
         onUndo={undo}
       />
@@ -751,6 +863,8 @@ export default function Study(): React.JSX.Element {
     body = (
       <DoneCard
         summary={step.summary}
+        pet={pet}
+        onPet={setPet}
         onExit={() => void exit()}
         onAgain={() => void run(() => api.study.start())}
       />
@@ -775,12 +889,16 @@ export default function Study(): React.JSX.Element {
             <Kbd>Ctrl+Z</Kbd>
           </Button>
         )}
+        {pet?.pet && <StarCount n={pet.stars.balance} className="text-base" />}
       </header>
-      <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-[780px] flex-col justify-center px-8 py-10">
-          {body}
-        </div>
-      </main>
+      <WithCompanion
+        pet={here ? pet.pet : null}
+        mood={greeted || studiedBefore ? 'idle' : 'sleep'}
+        reaction={reaction}
+        width="max-w-[780px]"
+      >
+        {body}
+      </WithCompanion>
     </div>
   )
 }

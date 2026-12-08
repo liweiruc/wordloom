@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { BadgeBook, BadgeId, PetView } from '../../../../shared/types'
+import { PetPanel } from '../../components/PetPanel'
 import { Page } from '../../components/ui'
 import { api, errorText } from '../../lib/api'
 import { t } from '../../lib/i18n'
 import { useApp } from '../../lib/useApp'
 import { GAMES } from './meta'
-import { PetSection } from './Pet'
 import { NewStickers, StickerBook } from './Stickers'
 
 export default function PlayHub(): React.JSX.Element {
@@ -47,7 +47,7 @@ export default function PlayHub(): React.JSX.Element {
 
       {pet && (
         <div className="mb-8">
-          <PetSection view={pet} onChange={setPet} />
+          <PetPanel view={pet} />
         </div>
       )}
 

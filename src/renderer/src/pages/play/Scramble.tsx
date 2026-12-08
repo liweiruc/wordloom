@@ -27,7 +27,7 @@ function scramble(word: string): Tile[] {
 type Status = 'asking' | 'right' | 'revealed'
 
 /** 🔤 拼字母: the Chinese meaning as the clue, the word's letters shuffled; tap them in order. */
-export function Scramble({ words, display, sfx, onFinish }: GameProps): React.JSX.Element {
+export function Scramble({ words, display, sfx, report, onFinish }: GameProps): React.JSX.Element {
   const [index, setIndex] = useState(0)
   const word = words[index]
   const [tiles, setTiles] = useState(() => scramble(words[0].headword))
@@ -45,6 +45,7 @@ export function Scramble({ words, display, sfx, onFinish }: GameProps): React.JS
       setScore((n) => n + 1)
       setStatus('right')
       sfx('correct')
+      report('right')
       speak(word.headword, display)
       return
     }
@@ -56,9 +57,11 @@ export function Scramble({ words, display, sfx, onFinish }: GameProps): React.JS
       missed.current.push(word)
       setStatus('revealed')
       sfx('wrong')
+      report('wrong')
       speak(word.headword, display)
     } else {
       sfx('wrong')
+      report('retry')
       // The letters go back to be tried again.
       setTimeout(() => setPlaced([]), 400)
     }

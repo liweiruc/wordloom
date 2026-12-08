@@ -9,13 +9,14 @@ import {
 } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Bubo } from '../components/Bubo'
+import { StarCount } from '../components/StarCount'
 import { Button, Empty, Notice, Page, Panel, StatTile } from '../components/ui'
 import { api, errorText } from '../lib/api'
 import { t } from '../lib/i18n'
 import { useApp } from '../lib/useApp'
 import { formatDuration, formatToday, percent } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
-import { PetAvatar } from './play/Pet'
 
 function GenerationNotice(): React.JSX.Element | null {
   const { enrich, refreshEnrich } = useApp()
@@ -122,24 +123,31 @@ export default function Today(): React.JSX.Element {
             </div>
           )}
           {pet.data?.pet ? (
-            <div className="flex items-center gap-3">
+            <Link to="/wardrobe" title={t('去衣橱')} className="flex items-center gap-2">
               <div className="text-right text-sm">
-                <div className="font-semibold">⭐ {pet.data.stars.balance}</div>
+                <StarCount n={pet.data.stars.balance} size={16} />
                 <div className="text-ink-2">
                   {pet.data.studiedToday
                     ? t('{name}今天很开心！', { name: pet.data.pet.name })
                     : t('复习一下，{name}就醒啦', { name: pet.data.pet.name })}
                 </div>
               </div>
-              <PetAvatar view={pet.data} size={72} />
-            </div>
+              <Bubo
+                tone={pet.data.pet.tone}
+                wear={pet.data.pet.wearing}
+                mood={pet.data.studiedToday ? 'idle' : 'sleep'}
+                touch={false}
+                label={pet.data.pet.name}
+                className="-my-3 h-24 w-24"
+              />
+            </Link>
           ) : (
             pet.data && (
               <Link
-                to="/play"
+                to="/wardrobe"
                 className="rounded-lg border border-dashed border-[var(--border)] px-3 py-1.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink"
               >
-                🥚 {t('去乐园领养小精灵')}
+                🫧 {t('领养一只泡泡团子')}
               </Link>
             )
           )}

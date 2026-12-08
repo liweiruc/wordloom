@@ -16,6 +16,7 @@ import {
   type StudyStep
 } from '../../shared/types'
 import type { DB } from '../db/types'
+import { answerBonus } from '../fun/pet'
 import { parseCloze, parseSynonyms, parseVariants } from '../library/words'
 import { dayWindow, type QueueEntry } from './queue'
 import { formatInterval, fromFsrsCard, toFsrsCard, type CardRow } from './scheduler'
@@ -41,6 +42,8 @@ interface AnswerFacts {
   hintsUsed: number
   durationMs: number
   at: number
+  /** Extra stars, saved with the answer. */
+  bonus: number
 }
 
 interface Pending extends AnswerFacts {
@@ -222,7 +225,8 @@ export class StudySession {
       input: '',
       hintsUsed: 0,
       durationMs: 0,
-      at: now
+      at: now,
+      bonus: 0
     })
     return this.step()
   }
@@ -245,6 +249,16 @@ export class StudySession {
     // The intervals shown on the buttons are the ones a rating will apply: rate() reuses
     // this preview instead of scheduling again (fuzz would otherwise pick a new interval).
     const preview = this.deps.scheduler.repeat(toFsrsCard(before), new Date(now))
+    const bonus =
+      outcome === 'correct'
+        ? answerBonus(
+            this.deps.db,
+            item.cardId,
+            this.combo + 1,
+            this.deps.settings.dayStartHour,
+            now
+          )
+        : { run: 0, comeback: 0 }
     this.pending = {
       cardId: item.cardId,
       outcome,
@@ -253,12 +267,13 @@ export class StudySession {
       hintsUsed: req.hintsUsed,
       durationMs: Math.max(0, Math.round(req.durationMs)),
       at: now,
+      bonus: bonus.run + bonus.comeback,
       before,
       preview
     }
     const intervals = {} as Record<Grade, string>
     for (const g of GRADES) intervals[g] = formatInterval(preview[g].card.due.getTime() - now)
-    return { outcome, expected: clozeAnswer(target.cloze), suggested, intervals }
+    return { outcome, expected: clozeAnswer(target.cloze), suggested, intervals, bonus }
   }
 
   rate(grade: Grade): StudyStep {
@@ -406,8 +421,8 @@ export class StudySession {
         db
           .prepare(
             `INSERT INTO review_logs (card_id, word_id, reviewed_at, rating, suggested_rating, outcome, answer,
-               hints_used, duration_ms, state_before, card_before, stability, difficulty, scheduled_days, elapsed_days)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+               hints_used, duration_ms, bonus, state_before, card_before, stability, difficulty, scheduled_days, elapsed_days)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             before.id,
@@ -419,6 +434,7 @@ export class StudySession {
             facts.input,
             facts.hintsUsed,
             facts.durationMs,
+            facts.bonus,
             before.state,
             JSON.stringify(before),
             after.stability,

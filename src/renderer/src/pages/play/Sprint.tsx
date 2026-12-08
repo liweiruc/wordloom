@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { GameWord } from '../../../../shared/types'
+import { Bubo } from '../../components/Bubo'
 import { Kbd } from '../../components/ui'
 import { t } from '../../lib/i18n'
 import type { GameProps } from './Game'
 import { shuffle } from './meta'
 
 const SECONDS = 60
+/** The last seconds, when the clock turns red. */
+const HURRY = 10
 const OPTIONS = 4
 /** How long a wrong pick shows the right meaning before moving on. */
 const SHOW_RIGHT_MS = 900
@@ -21,7 +24,14 @@ function makeQuestion(word: GameWord, words: GameWord[]): Question {
 }
 
 /** ⏱️ 60秒挑战: an English word, four Chinese meanings; as many right as possible in a minute. */
-export function Sprint({ words, sfx, onFinish }: GameProps): React.JSX.Element {
+export function Sprint({
+  words,
+  sfx,
+  report,
+  pet,
+  reaction,
+  onFinish
+}: GameProps): React.JSX.Element {
   const [first] = useState(() => {
     const cards = shuffle(words)
     return { deck: cards, question: makeQuestion(cards.pop()!, words) }
@@ -35,6 +45,13 @@ export function Sprint({ words, sfx, onFinish }: GameProps): React.JSX.Element {
   const missed = useRef(new Map<number, GameWord>())
   const scoreRef = useRef(0)
   const finished = useRef(false)
+  const urgent = left <= HURRY
+
+  useEffect(() => {
+    if (urgent) report('hurry')
+    // Once, when the last seconds begin.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urgent])
 
   // The clock. Whatever is on screen when it runs out does not count.
   useEffect(() => {
@@ -69,11 +86,13 @@ export function Sprint({ words, sfx, onFinish }: GameProps): React.JSX.Element {
       setCombo(run)
       sfx('correct')
       if (run >= 3) sfx('combo', run)
+      report('right')
       setTimeout(advance, 250)
     } else {
       setCombo(0)
       missed.current.set(question.word.wordId, question.word)
       sfx('wrong')
+      report('wrong')
       setTimeout(advance, SHOW_RIGHT_MS)
     }
   }
@@ -94,8 +113,6 @@ export function Sprint({ words, sfx, onFinish }: GameProps): React.JSX.Element {
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
-  const urgent = left <= 10
-
   return (
     <div className="animate-fade-in text-center">
       <div className="flex items-center justify-center gap-6 text-lg tabular">
@@ -114,11 +131,40 @@ export function Sprint({ words, sfx, onFinish }: GameProps): React.JSX.Element {
         />
       </div>
 
-      <h1 key={question.word.wordId} className="animate-pop mt-10 text-5xl font-semibold">
-        {question.word.headword}
-      </h1>
+      {pet ? (
+        // The pet asks the word.
+        <div className="mx-auto mt-6 flex max-w-2xl items-center gap-5">
+          <Bubo
+            tone={pet.tone}
+            wear={pet.wearing}
+            reaction={reaction}
+            label={pet.name}
+            className="h-[210px] w-[230px] shrink-0"
+          />
+          <div className="relative flex min-h-40 min-w-0 flex-1 flex-col items-center justify-center gap-2 rounded-3xl border border-[var(--border)] bg-surface px-5 py-5">
+            <span
+              aria-hidden
+              className="absolute top-1/2 -left-[9px] h-4 w-4 -translate-y-1/2 rotate-45 border-b border-l border-[var(--border)] bg-surface"
+            />
+            <h1
+              key={question.word.wordId}
+              className="animate-pop max-w-full text-[44px] leading-tight font-semibold wrap-anywhere"
+            >
+              {question.word.headword}
+            </h1>
+            <p aria-live="polite" className="min-h-6 text-base text-accent-text">
+              {reaction?.line}
+              {!!reaction?.bonus && ` +${reaction.bonus} ⭐`}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <h1 key={question.word.wordId} className="animate-pop mt-10 text-5xl font-semibold">
+          {question.word.headword}
+        </h1>
+      )}
 
-      <div className="mx-auto mt-10 grid max-w-2xl grid-cols-2 gap-3">
+      <div className="mx-auto mt-8 grid max-w-2xl grid-cols-2 gap-3">
         {question.options.map((option, i) => {
           const isRight = option.wordId === question.word.wordId
           const tone =

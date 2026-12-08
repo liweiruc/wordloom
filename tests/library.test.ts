@@ -8,6 +8,7 @@ import { getWordDetail, listWords, saveEnrichment, updateSense } from '../src/ma
 import type { SenseDraft } from '../src/main/llm/validate'
 import { makeScheduler } from '../src/main/srs/scheduler'
 import { loadCardContent } from '../src/main/srs/session'
+import { dropFun } from './helpers'
 
 const NOW = new Date(2026, 9, 25, 10, 0, 0).getTime()
 const scheduler = makeScheduler({ ...DEFAULT_SETTINGS.study })
@@ -212,9 +213,8 @@ describe('the other senses on a study card', () => {
     const db = openDatabase(':memory:')
     // Put the database back the way version 1 left it, with a sense already in it.
     db.exec('ALTER TABLE senses DROP COLUMN synonyms')
-    db.exec(
-      'DROP TABLE lookups; DROP TABLE game_rounds; DROP TABLE badges; DROP TABLE pet; DROP TABLE pet_items'
-    )
+    db.exec('DROP TABLE lookups')
+    dropFun(db)
     db.pragma('user_version = 1')
     db.exec("INSERT INTO words (headword, norm, created_at) VALUES ('wiggle', 'wiggle', 0)")
     db.exec(

@@ -14,7 +14,13 @@ const TRIES = 2
 type Status = 'asking' | 'retry' | 'right' | 'revealed'
 
 /** 🎧 听写: hear the word, spell it. Two tries a word; a point for each one spelled. */
-export function ListenSpell({ words, display, sfx, onFinish }: GameProps): React.JSX.Element {
+export function ListenSpell({
+  words,
+  display,
+  sfx,
+  report,
+  onFinish
+}: GameProps): React.JSX.Element {
   const [list] = useState(() => words.slice(0, ROUNDS))
   const [index, setIndex] = useState(0)
   const [input, setInput] = useState('')
@@ -65,6 +71,7 @@ export function ListenSpell({ words, display, sfx, onFinish }: GameProps): React
       setScore((n) => n + 1)
       setStatus('right')
       sfx('correct')
+      report('right')
       return
     }
     const used = tries + 1
@@ -73,12 +80,14 @@ export function ListenSpell({ words, display, sfx, onFinish }: GameProps): React
       missed.current.push(word)
       setStatus('revealed')
       sfx('wrong')
+      report('wrong')
       say()
     } else {
       setStatus('retry')
       setShake(true)
       setTimeout(() => setShake(false), 300)
       sfx(outcome === 'typo' ? 'near' : 'wrong')
+      report('retry')
       setInput('')
       inputRef.current?.focus()
     }

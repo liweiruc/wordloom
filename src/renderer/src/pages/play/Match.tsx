@@ -16,7 +16,7 @@ interface Pick {
  * 🧩 配对: English words on one side, Chinese meanings on the other; tap one of each that go
  * together. Score is the pairs less the mistakes.
  */
-export function Match({ words, display, sfx, onFinish }: GameProps): React.JSX.Element {
+export function Match({ words, display, sfx, report, onFinish }: GameProps): React.JSX.Element {
   const [english] = useState(() => shuffle(words))
   const [chinese] = useState(() => shuffle(words))
   const [picked, setPicked] = useState<Pick | null>(null)
@@ -38,6 +38,7 @@ export function Match({ words, display, sfx, onFinish }: GameProps): React.JSX.E
       setMatched(next)
       setPicked(null)
       sfx('correct')
+      report('right')
       if (next.size === words.length) {
         const score = Math.max(0, words.length - mistakes)
         // Let the last pair finish its animation first.
@@ -54,6 +55,7 @@ export function Match({ words, display, sfx, onFinish }: GameProps): React.JSX.E
       if (w) missed.current.set(id, w)
     }
     sfx('wrong')
+    report('retry')
     setWrong([picked, { side, wordId: word.wordId }])
     setPicked(null)
     setTimeout(() => setWrong([]), 600)

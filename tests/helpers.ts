@@ -124,3 +124,12 @@ export function seedWords(
   }
   return ids
 }
+
+/** Takes away what migrations 4 to 6 added (games, stickers, the pet), to migrate from before. */
+export function dropFun(db: DB): void {
+  db.exec(`
+    DROP TABLE game_rounds; DROP TABLE badges;
+    DROP TABLE pet; DROP TABLE pet_items; DROP TABLE pet_gifts;
+    ALTER TABLE review_logs DROP COLUMN bonus;
+  `)
+}

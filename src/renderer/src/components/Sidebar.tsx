@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   Settings,
+  Shirt,
   Sun
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
@@ -19,6 +20,7 @@ const NAV = [
   { to: '/lookup', label: '查词', icon: BookSearch },
   { to: '/review', label: '复习', icon: Sun },
   { to: '/play', label: '乐园', icon: Gamepad2 },
+  { to: '/wardrobe', label: '衣橱', icon: Shirt },
   { to: '/library', label: '词库', icon: BookOpen },
   { to: '/import', label: '导入', icon: FileUp },
   { to: '/stats', label: '统计', icon: ChartColumn },

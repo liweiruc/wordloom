@@ -44,7 +44,7 @@ export default defineConfig({
       },
       workbox: {
         // Everything the app needs offline, SQLite's .wasm included.
-        globPatterns: ['**/*.{js,css,html,wasm,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,wasm,png,webp,webmanifest}'],
         // Workers that sqlite-wasm ships but the app never starts: the Worker1 API, and the
         // proxy of its other OPFS storage, which needs cross-origin isolation.
         globIgnores: ['**/sqlite3-worker1-*.js', '**/sqlite3-opfs-async-proxy-*.js'],

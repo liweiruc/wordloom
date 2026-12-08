@@ -18,7 +18,7 @@ import {
 import { buildDailyQueue } from '../src/main/srs/queue'
 import { makeScheduler } from '../src/main/srs/scheduler'
 import type { EntryDraft } from '../src/shared/types'
-import { entry, fakeClient, reply, sense } from './helpers'
+import { dropFun, entry, fakeClient, reply, sense } from './helpers'
 
 const NOW = new Date(2026, 9, 27, 10, 0, 0).getTime()
 const scheduler = makeScheduler({ ...DEFAULT_SETTINGS.study })
@@ -352,9 +352,8 @@ describe('migration 3', () => {
   // A database as version 2 left it: no lookups yet, and pasted words in a list of their own.
   function version2(lists: Record<string, string[]>): DB {
     const db = openDatabase(':memory:')
-    db.exec(
-      'DROP TABLE lookups; DROP TABLE game_rounds; DROP TABLE badges; DROP TABLE pet; DROP TABLE pet_items'
-    )
+    db.exec('DROP TABLE lookups')
+    dropFun(db)
     db.pragma('user_version = 2')
     for (const [name, words] of Object.entries(lists)) {
       commitImport(db, {

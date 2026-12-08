@@ -1,11 +1,16 @@
-import { Star, X } from 'lucide-react'
+import { Shirt, Star, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { gameBonus } from '../../../../shared/stars'
 import type { BadgeId, DisplaySettings, GameWord, PetView } from '../../../../shared/types'
+import { Bubo } from '../../components/Bubo'
+import { WithCompanion } from '../../components/Companion'
 import { Confetti } from '../../components/Confetti'
+import { StarCount } from '../../components/StarCount'
 import { Button, Kbd, Spinner } from '../../components/ui'
 import { api, errorText } from '../../lib/api'
 import { t } from '../../lib/i18n'
+import { gameReaction, useReactions, type GameEvent, type Reaction } from '../../lib/reactions'
 import { useSfx, type Sfx } from '../../lib/sfx'
 import { primeSpeech } from '../../lib/speech'
 import { useApp } from '../../lib/useApp'
@@ -30,6 +35,11 @@ export interface GameProps {
   words: GameWord[]
   display: DisplaySettings
   sfx(sound: Sfx, step?: number): void
+  /** Says how each try went: the pet reacts, and runs of right ones are counted. */
+  report(event: GameEvent): void
+  /** For a game with a place of its own for the pet (60秒); the others have it beside them. */
+  pet: PetView['pet']
+  reaction: Reaction | null
   onFinish(result: GameResult): void
 }
 
@@ -100,14 +110,36 @@ function RewardLine({
   return null
 }
 
+function EndPet({ pet, won }: { pet: PetView['pet']; won: boolean }): React.JSX.Element | null {
+  const { reaction, react } = useReactions()
+  useEffect(() => {
+    react(won ? { mood: 'cheer', ms: 3000, sparks: 12 } : { mood: 'happy' })
+  }, [react, won])
+  if (!pet) return null
+  return (
+    <Bubo
+      tone={pet.tone}
+      wear={pet.wearing}
+      mood="happy"
+      reaction={reaction}
+      label={pet.name}
+      className="mx-auto h-[230px] w-[280px]"
+    />
+  )
+}
+
 function End({
   meta,
   result,
+  bestRun,
+  pet,
   reward,
   onAgain
 }: {
   meta: GameMeta
   result: GameResult
+  bestRun: number
+  pet: PetView['pet']
   reward: Reward | null
   onAgain(): void
 }): React.JSX.Element {
@@ -116,6 +148,7 @@ function End({
   return (
     <div className="animate-fade-in text-center">
       <Confetti />
+      <EndPet pet={pet} won={earned > 0} />
       <div className="flex justify-center gap-2">
         {[0, 1, 2].map((i) => (
           <Star
@@ -131,8 +164,9 @@ function End({
         {result.total > 0
           ? t('得分 {score} / {total}', { score: result.score, total: result.total })
           : t('答对 {n} 个', { n: result.score })}
+        {bestRun >= 3 && ` · ${t('连对 ×{n}', { n: bestRun })}`}
       </p>
-      <RewardLine reward={reward} earned={earned} />
+      <RewardLine reward={reward} earned={earned + gameBonus(bestRun)} />
       {result.missed.length > 0 && (
         <div className="mx-auto mt-8 max-w-xl text-left">
           <div className="mb-2 text-sm text-ink-2">{t('这些词再看一眼：')}</div>
@@ -154,6 +188,13 @@ function End({
         <Link to="/play">
           <Button size="lg">{t('回乐园')}</Button>
         </Link>
+        {pet && (
+          <Link to="/wardrobe">
+            <Button size="lg" icon={<Shirt size={18} />}>
+              {t('给{name}换装', { name: pet.name })}
+            </Button>
+          </Link>
+        )}
         <Button size="lg" variant="primary" onClick={onAgain}>
           {t('再玩一次')}
         </Button>
@@ -177,6 +218,25 @@ export default function Game(): React.JSX.Element {
   const [fresh, setFresh] = useState<BadgeId[]>([])
   const [reward, setReward] = useState<Reward | null>(null)
   const startedAt = useRef(0)
+  const [view, setView] = useState<PetView | null>(null)
+  const { reaction, react, hush } = useReactions()
+  const run = useRef(0)
+  const best = useRef(0)
+  const [bestRun, setBestRun] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    api.pet
+      .get()
+      .then((v) => {
+        if (!cancelled) setView(v)
+      })
+      // The games go on without it.
+      .catch((err) => console.warn('the pet could not be read', err))
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // A fresh draw of words for every round.
   useEffect(() => {
@@ -213,13 +273,28 @@ export default function Game(): React.JSX.Element {
     primeSpeech()
     sfx('tap')
     startedAt.current = performance.now()
+    run.current = 0
+    best.current = 0
+    hush()
     setPhase('play')
-  }, [sfx])
+  }, [sfx, hush])
+
+  const pays = (view?.stars.gameRoundsLeft ?? 0) > 0
+  const report = useCallback(
+    (event: GameEvent) => {
+      if (event === 'right') run.current++
+      else if (event !== 'hurry') run.current = 0
+      best.current = Math.max(best.current, run.current)
+      react(gameReaction(event, run.current, pays))
+    },
+    [react, pays]
+  )
 
   const finish = useCallback(
     (r: GameResult) => {
       if (!meta) return
       setResult(r)
+      setBestRun(best.current)
       setReward(null)
       setPhase('end')
       sfx('cheer')
@@ -228,10 +303,13 @@ export default function Game(): React.JSX.Element {
           game: meta.id,
           score: r.score,
           total: r.total,
+          bestRun: best.current,
           durationMs: performance.now() - startedAt.current
         })
         .then(async ({ badges, stars: added }) => {
-          setReward({ stars: added, pet: await api.pet.get() })
+          const after = await api.pet.get()
+          setView(after)
+          setReward({ stars: added, pet: after })
           setFresh(badges.newlyEarned)
         })
         .catch((err) => toast(errorText(err), 'error'))
@@ -244,6 +322,9 @@ export default function Game(): React.JSX.Element {
     setPhase('start')
     setRound((n) => n + 1)
   }
+
+  const pet = view?.pet ?? null
+  const playing = phase === 'play' && words !== null && meta !== undefined
 
   let body: React.JSX.Element
   if (!meta) body = <div className="text-center text-ink-2">{t('没有这个游戏。')}</div>
@@ -271,7 +352,16 @@ export default function Game(): React.JSX.Element {
     )
   else if (phase === 'start') body = <Start meta={meta} onStart={start} />
   else if (phase === 'end' && result)
-    body = <End meta={meta} result={result} reward={reward} onAgain={again} />
+    body = (
+      <End
+        meta={meta}
+        result={result}
+        bestRun={bestRun}
+        pet={pet}
+        reward={reward}
+        onAgain={again}
+      />
+    )
   else
     body = (
       <GameBody
@@ -280,6 +370,9 @@ export default function Game(): React.JSX.Element {
         words={words}
         display={display}
         sfx={sfx}
+        report={report}
+        pet={pet}
+        reaction={reaction}
         onFinish={finish}
       />
     )
@@ -296,12 +389,15 @@ export default function Game(): React.JSX.Element {
             {meta.emoji} {t(meta.name)}
           </span>
         )}
+        {view?.pet && <StarCount n={view.stars.balance} className="ml-auto text-base" />}
       </header>
-      <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-[820px] flex-col justify-center px-6 py-10">
-          {body}
-        </div>
-      </main>
+      <WithCompanion
+        pet={playing && meta.id !== 'sprint' ? pet : null}
+        reaction={reaction}
+        width="max-w-[780px]"
+      >
+        {body}
+      </WithCompanion>
       {fresh.length > 0 && <NewStickers ids={fresh} onClose={() => setFresh([])} />}
     </div>
   )

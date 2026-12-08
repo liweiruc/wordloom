@@ -11,6 +11,7 @@ import { join, resolve } from 'path'
 import { _electron as electron, type Page } from 'playwright-core'
 import { openDatabase } from '../src/main/db/connection'
 import type { WordloomApi } from '../src/shared/api'
+import { petDrawn } from './e2e-pet'
 import { CHAT_ENTRIES, chatReply, seed } from './e2e-seed'
 
 // The renderer's preload bridge. page.evaluate callbacks run inside the page, so each one
@@ -113,6 +114,21 @@ async function main(): Promise<void> {
   await page.getByRole('button', { name: '返回复习' }).click()
   await page.waitForSelector('text=今天已复习')
   await shot(page, '08-today-after')
+
+  // ---- the pet: the 3D code and the pictures load from the app's files ----
+  await page.getByRole('link', { name: '衣橱' }).click()
+  await page.getByRole('button', { name: '领养', exact: true }).click()
+  await page.getByRole('heading', { name: 'Bubo的衣橱' }).waitFor()
+  await page.getByRole('button', { name: /小抱枕/ }).click()
+  await page.getByRole('button', { name: '15 颗星星买下' }).click()
+  await page.waitForSelector('text=谢谢你！已经放进衣橱了。')
+  if (!(await petDrawn(page, 'Bubo'))) errors.push('the pet was not drawn')
+  const broken = await page.evaluate(
+    () => [...document.images].filter((i) => i.complete && i.naturalWidth === 0).length
+  )
+  if (broken > 0) errors.push(`${broken} pictures in the wardrobe did not load`)
+  await page.waitForTimeout(1500)
+  await shot(page, '08b-wardrobe')
 
   // ---- import: paste a dictionary-export snippet, preview it, commit ----
   await page.getByRole('link', { name: '导入' }).click()

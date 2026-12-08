@@ -473,6 +473,16 @@ export interface AnswerResult {
   expected: string
   suggested: Grade
   intervals: Record<Grade, string>
+  /** Stars the pet adds to the one a right answer earns. */
+  bonus: AnswerBonus
+}
+
+/** Extra stars for a right answer, by what they are for; 0 each when there is no pet. */
+export interface AnswerBonus {
+  /** A run of right answers reaching 5 or 10. */
+  run: number
+  /** A word missed the last day it was asked, right today. */
+  comeback: number
 }
 
 export interface TodayOverview {
@@ -582,6 +592,8 @@ export interface GameRound {
   score: number
   /** The most the round could have scored, where there is such a thing (0 for 60秒). */
   total: number
+  /** The most words right in a row. */
+  bestRun: number
   durationMs: number
 }
 
@@ -630,54 +642,62 @@ export interface BadgeBook {
 
 // ---------- the pet ----------
 
-export const PET_SPECIES = ['cat', 'dog', 'rabbit', 'fox', 'panda', 'penguin'] as const
-export type PetSpecies = (typeof PET_SPECIES)[number]
+/** The pet's name until it is given another. */
+export const PET_NAME = 'Bubo'
 
-export const PET_SLOTS = ['hat', 'face', 'neck', 'hand', 'background'] as const
+/** The colours it comes in, free to change. */
+export const PET_TONES = ['milk', 'sky', 'peach'] as const
+export type PetTone = (typeof PET_TONES)[number]
+
+/** Places on the pet; one thing in each. */
+export const PET_SLOTS = ['head', 'neck', 'body', 'face', 'bow', 'hand'] as const
 export type PetSlot = (typeof PET_SLOTS)[number]
 
+/** Everything there is to wear: [id, place, price in stars]. Names are given where they are shown. */
+const ITEMS = [
+  ['beanie', 'head', 20],
+  ['fluff', 'neck', 25],
+  ['cushion', 'body', 15],
+  ['starband', 'head', 40],
+  ['pendant', 'neck', 50],
+  ['cape', 'body', 70],
+  ['strawhat', 'head', 30],
+  ['lemon', 'neck', 25],
+  ['swimring', 'body', 45],
+  ['glasses', 'face', 25],
+  ['bow', 'bow', 15],
+  ['umbrella', 'hand', 35]
+] as const
+export type PetItemId = (typeof ITEMS)[number][0]
+
 export interface PetItem {
-  id: string
+  id: PetItemId
   slot: PetSlot
-  emoji: string
   /** In stars. */
   price: number
 }
+export const PET_ITEMS: PetItem[] = ITEMS.map(([id, slot, price]) => ({ id, slot, price }))
 
-/** The shop, cheapest first within each slot. Names are given where they are shown. */
-export const PET_ITEMS: PetItem[] = [
-  { id: 'bow', slot: 'hat', emoji: '🎀', price: 15 },
-  { id: 'cap', slot: 'hat', emoji: '🧢', price: 20 },
-  { id: 'top-hat', slot: 'hat', emoji: '🎩', price: 30 },
-  { id: 'grad-cap', slot: 'hat', emoji: '🎓', price: 60 },
-  { id: 'crown', slot: 'hat', emoji: '👑', price: 120 },
-  { id: 'glasses', slot: 'face', emoji: '👓', price: 25 },
-  { id: 'sunglasses', slot: 'face', emoji: '🕶️', price: 40 },
-  { id: 'scarf', slot: 'neck', emoji: '🧣', price: 25 },
-  { id: 'beads', slot: 'neck', emoji: '📿', price: 35 },
-  { id: 'medal', slot: 'neck', emoji: '🏅', price: 70 },
-  { id: 'lollipop', slot: 'hand', emoji: '🍭', price: 10 },
-  { id: 'balloon', slot: 'hand', emoji: '🎈', price: 15 },
-  { id: 'ball', slot: 'hand', emoji: '⚽', price: 20 },
-  { id: 'kite', slot: 'hand', emoji: '🪁', price: 35 },
-  { id: 'wand', slot: 'hand', emoji: '🪄', price: 50 },
-  { id: 'garden', slot: 'background', emoji: '🌸', price: 50 },
-  { id: 'snow', slot: 'background', emoji: '❄️', price: 60 },
-  { id: 'beach', slot: 'background', emoji: '🌊', price: 80 },
-  { id: 'castle', slot: 'background', emoji: '🏰', price: 120 },
-  { id: 'space', slot: 'background', emoji: '🌌', price: 150 }
-]
+/** Things that go together. */
+export const PET_SETS = {
+  home: ['beanie', 'fluff', 'cushion'],
+  star: ['starband', 'cape', 'pendant'],
+  summer: ['strawhat', 'lemon', 'swimring']
+} as const satisfies Record<string, readonly PetItemId[]>
+export type PetSetId = keyof typeof PET_SETS
 
 /** Stars a new pet comes with. */
 export const PET_WELCOME_STARS = 20
 /** Game rounds a study day whose stars count. */
 export const GAME_STAR_ROUNDS = 5
+/** The fewest and most stars in the day's present. */
+export const GIFT_STARS = { min: 2, max: 5 }
 
 export interface PetView {
   pet: {
-    species: PetSpecies
+    tone: PetTone
     name: string
-    equipped: Partial<Record<PetSlot, string>>
+    wearing: PetItemId[]
     createdAt: number
   } | null
   stars: {
@@ -688,8 +708,16 @@ export interface PetView {
     /** Game rounds left today that still earn stars. */
     gameRoundsLeft: number
   }
-  owned: string[]
+  owned: PetItemId[]
   studiedToday: boolean
+  /** The day's present is there to be opened: something was studied today and it has not been. */
+  giftReady: boolean
+}
+
+/** The day's present, opened. */
+export interface GiftOpened {
+  stars: number
+  view: PetView
 }
 
 /** What a finished game brings: stickers, and the stars that round added. */

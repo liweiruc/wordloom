@@ -195,6 +195,26 @@ const MIGRATIONS: string[] = [
     price INTEGER NOT NULL,
     bought_at INTEGER NOT NULL
   );
+  `,
+  `
+  -- The pet is Bubo now, in one of three colours, with a wardrobe of its own. It keeps its name
+  -- and its stars; the old animals' things are gone, and with them what they cost, so the stars
+  -- spent on them are there to spend again.
+  ALTER TABLE pet RENAME COLUMN species TO tone;
+  UPDATE pet SET tone = 'milk', equipped = '{}';
+  DELETE FROM pet_items;
+
+  -- Extra stars the pet gave for an answer, kept with it so that undoing one takes back the
+  -- other; and the longest run of a game, which brings extra stars too.
+  ALTER TABLE review_logs ADD COLUMN bonus INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE game_rounds ADD COLUMN best_run INTEGER NOT NULL DEFAULT 0;
+
+  -- The pet's present, one a study day ("YYYY-MM-DD") once something has been studied.
+  CREATE TABLE pet_gifts (
+    day TEXT PRIMARY KEY,
+    stars INTEGER NOT NULL,
+    opened_at INTEGER NOT NULL
+  );
   `
 ]
 
