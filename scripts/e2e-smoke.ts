@@ -12,7 +12,7 @@ import { _electron as electron, type Page } from 'playwright-core'
 import { openDatabase } from '../src/main/db/connection'
 import type { WordloomApi } from '../src/shared/api'
 import { petDrawn } from './e2e-pet'
-import { CHAT_ENTRIES, chatReply, seed } from './e2e-seed'
+import { backdatePet, CHAT_ENTRIES, chatReply, seed } from './e2e-seed'
 
 // The renderer's preload bridge. page.evaluate callbacks run inside the page, so each one
 // reaches it through window itself; only this type crosses over.
@@ -116,11 +116,16 @@ async function main(): Promise<void> {
   await shot(page, '08-today-after')
 
   // ---- the pet: the 3D code and the pictures load from the app's files ----
-  await page.getByRole('link', { name: '衣橱' }).click()
+  await page.getByRole('link', { name: '衣橱', exact: true }).click()
   await page.getByRole('button', { name: '领养', exact: true }).click()
   await page.getByRole('heading', { name: 'Bubo的衣橱' }).waitFor()
+  // The welcome stars buy nothing: count the seeded weeks of study as its stars.
+  backdatePet(join(dataDir, 'wordloom.db'))
+  await page.getByRole('link', { name: '复习', exact: true }).click()
+  await page.getByRole('link', { name: '衣橱', exact: true }).click()
+  await page.getByRole('heading', { name: 'Bubo的衣橱' }).waitFor()
   await page.getByRole('button', { name: /小抱枕/ }).click()
-  await page.getByRole('button', { name: '15 颗星星买下' }).click()
+  await page.getByRole('button', { name: '150 颗星星买下' }).click()
   await page.waitForSelector('text=谢谢你！已经放进衣橱了。')
   if (!(await petDrawn(page, 'Bubo'))) errors.push('the pet was not drawn')
   const broken = await page.evaluate(

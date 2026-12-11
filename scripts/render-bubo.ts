@@ -29,7 +29,17 @@ const ANGLES: Partial<Record<PetItemId, Partial<ViewOptions>>> = {
   swimring: { elevation: 0.5 },
   glasses: { yaw: -0.35 },
   bow: { yaw: 0 },
-  umbrella: { yaw: -0.2 }
+  umbrella: { yaw: -0.2 },
+  crown: { elevation: 0.3 },
+  wreath: { elevation: 0.7 },
+  scarf: { elevation: 0.35 },
+  bowtie: { yaw: 0, elevation: 0.15 },
+  backpack: { yaw: 2.6 },
+  tutu: { elevation: 0.3 },
+  heartglasses: { yaw: -0.35 },
+  flowerclip: { yaw: 0 },
+  balloon: { yaw: -0.2 },
+  wand: { yaw: -0.2 }
 }
 const SET_TONES: Record<keyof typeof PET_SETS, PetTone> = {
   home: 'milk',

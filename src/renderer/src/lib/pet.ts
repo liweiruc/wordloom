@@ -34,7 +34,17 @@ export const ITEM_NAMES: Record<PetItemId, string> = {
   swimring: '浮圈',
   glasses: '圆眼镜',
   bow: '小蝴蝶结',
-  umbrella: '迷你雨伞'
+  umbrella: '迷你雨伞',
+  crown: '小皇冠',
+  wreath: '花环',
+  scarf: '条纹围巾',
+  bowtie: '小领结',
+  backpack: '小书包',
+  tutu: '纱纱裙',
+  heartglasses: '爱心墨镜',
+  flowerclip: '小花发夹',
+  balloon: '红气球',
+  wand: '魔法棒'
 }
 
 /** The places, as the wardrobe groups them: the small accessories can all be worn at once. */

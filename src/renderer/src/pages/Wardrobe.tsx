@@ -256,7 +256,7 @@ function TryingOn({
       <div className="min-w-0">
         <div className="text-lg font-semibold">{t(ITEM_NAMES[id])}</div>
         <div className="text-sm text-ink-2">
-          {short > 0 ? t('复习几张卡就够了') : t('正在试穿')}
+          {short > 30 ? t('继续攒星星吧') : short > 0 ? t('复习几张卡就够了') : t('正在试穿')}
         </div>
       </div>
       {short > 0 ? (

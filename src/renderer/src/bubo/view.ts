@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { PET_ITEMS, type PetItemId, type PetTone } from '../../../shared/types'
+import { PET_ITEMS, type PetItemId, type PetSlot, type PetTone } from '../../../shared/types'
 import { EYE_ANGLE, EYE_HEIGHT, makeFace, type Eyes, type Face, type Mouth } from './face'
 import { bodyMaterial, glowMap, isShared, once, rnd, starMaterial } from './materials'
 import { bodyGeometry, clamp, DOME, DROP, mesh, seat, starGeometry, TAU } from './shapes'
@@ -68,7 +68,13 @@ const DEFAULTS: ViewOptions = {
   shadow: true
 }
 
-const HEADWEAR = new Set(PET_ITEMS.filter((i) => i.slot === 'head').map((i) => i.id))
+const inSlot = (slot: PetSlot): Set<PetItemId> =>
+  new Set(PET_ITEMS.filter((i) => i.slot === slot).map((i) => i.id))
+const HEADWEAR = inSlot('head')
+/** Clipped on the head, out of the way of any hat. */
+const CLIPS = inSlot('bow')
+/** Held to one side. */
+const HELD = inSlot('hand')
 
 // ---------- the renderer ----------
 
@@ -170,7 +176,7 @@ function makeSkin(tone: PetTone): Skin {
   return { tone, group, material, drop, dome, face, bubbles }
 }
 
-/** Where the bow goes: out of the way of whatever is on the head. */
+/** Where the bow or clip goes: out of the way of whatever is on the head. */
 function placeBow(bow: THREE.Group, wearing: ReadonlySet<PetItemId>): void {
   if (wearing.has('strawhat')) {
     bow.position.set(-0.52, 1.43, 0.66)
@@ -178,7 +184,7 @@ function placeBow(bow: THREE.Group, wearing: ReadonlySet<PetItemId>): void {
   } else if (wearing.has('beanie')) {
     bow.position.set(0.56, 1.37, 0.88)
     bow.rotation.set(-0.12, 0.56, -0.25)
-  } else if (wearing.has('starband')) {
+  } else if (wearing.has('starband') || wearing.has('crown') || wearing.has('wreath')) {
     bow.position.set(0.72, 1.27, 0.5)
     bow.rotation.set(-0.5, 0.75, -0.35)
   } else {
@@ -400,10 +406,11 @@ export class BuboView {
       })
       added = true
     }
-    const bow = this.worn.get('bow')
-    if (bow) {
-      placeBow(bow.group, wearing)
-      bow.home = { y: bow.group.position.y, tilt: bow.group.rotation.z }
+    for (const id of CLIPS) {
+      const clip = this.worn.get(id)
+      if (!clip) continue
+      placeBow(clip.group, wearing)
+      clip.home = { y: clip.group.position.y, tilt: clip.group.rotation.z }
     }
     if (this.skin) {
       // The curl on top would poke through a hat.
@@ -519,7 +526,9 @@ export class BuboView {
     this.body.rotation.set(nod, 0, (still ? 0 : Math.sin(t * 1.05) * 0.016) - this.lean)
     this.turn.rotation.y = this.yaw + this.spin
 
-    const broad = this.worn.has('swimring') || this.worn.has('cape') ? 0.2 : 0
+    const broad = ['swimring', 'cape', 'tutu'].some((id) => this.worn.has(id as PetItemId))
+      ? 0.2
+      : 0
     this.shadow.material.opacity = 0.42 / (1 + this.height * 1.7)
     this.shadow.scale.setScalar((wide + broad) * (1 + this.height * 0.15))
   }
@@ -605,8 +614,8 @@ export class BuboView {
       camera.position.set(center.x, center.y + Math.sin(up) * d, center.z + Math.cos(up) * d)
       camera.lookAt(center)
     } else {
-      // The umbrella hangs to one side: move over and back for it.
-      const side = this.worn.has('umbrella') ? 0.3 : 0
+      // The umbrella, balloon or wand hangs to one side: move over and back for it.
+      const side = [...this.worn.keys()].some((id) => HELD.has(id)) ? 0.3 : 0
       const from = this.side ?? side
       this.side = options.still ? side : from + (side - from) * 0.08
       const d = 7.6 * far * (1 + this.side * 0.5)

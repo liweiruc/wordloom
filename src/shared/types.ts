@@ -655,18 +655,28 @@ export type PetSlot = (typeof PET_SLOTS)[number]
 
 /** Everything there is to wear: [id, place, price in stars]. Names are given where they are shown. */
 const ITEMS = [
-  ['beanie', 'head', 20],
-  ['fluff', 'neck', 25],
-  ['cushion', 'body', 15],
-  ['starband', 'head', 40],
-  ['pendant', 'neck', 50],
-  ['cape', 'body', 70],
-  ['strawhat', 'head', 30],
-  ['lemon', 'neck', 25],
-  ['swimring', 'body', 45],
-  ['glasses', 'face', 25],
-  ['bow', 'bow', 15],
-  ['umbrella', 'hand', 35]
+  ['beanie', 'head', 200],
+  ['fluff', 'neck', 250],
+  ['cushion', 'body', 150],
+  ['starband', 'head', 400],
+  ['pendant', 'neck', 500],
+  ['cape', 'body', 700],
+  ['strawhat', 'head', 300],
+  ['lemon', 'neck', 250],
+  ['swimring', 'body', 450],
+  ['glasses', 'face', 250],
+  ['bow', 'bow', 150],
+  ['umbrella', 'hand', 350],
+  ['crown', 'head', 600],
+  ['wreath', 'head', 350],
+  ['scarf', 'neck', 300],
+  ['bowtie', 'neck', 200],
+  ['backpack', 'body', 450],
+  ['tutu', 'body', 500],
+  ['heartglasses', 'face', 350],
+  ['flowerclip', 'bow', 200],
+  ['balloon', 'hand', 250],
+  ['wand', 'hand', 400]
 ] as const
 export type PetItemId = (typeof ITEMS)[number][0]
 

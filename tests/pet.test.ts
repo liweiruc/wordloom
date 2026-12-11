@@ -52,8 +52,8 @@ function log(db: DB, cardId: number, at: number, outcome: string): void {
   ).run(cardId, cardId, at, outcome)
 }
 
-/** Enough right answers to pay for anything. */
-function getRich(db: DB, card: number, stars = 500): void {
+/** This many right answers, each worth a star. */
+function getRich(db: DB, card: number, stars: number): void {
   for (let i = 0; i < stars; i++) log(db, card, NOW - HOUR + i, 'correct')
 }
 
@@ -244,11 +244,12 @@ describe('the present', () => {
 
 describe('the wardrobe', () => {
   it('sells an item once, for its price, and puts it on', () => {
-    const { db } = setup()
+    const { db, card } = setup()
     adoptPet(db, 'milk', 'Bubo', ADOPTED)
+    getRich(db, card, 200)
     buyItem(db, 'bow', 4, NOW)
     const v = view(db)
-    expect(v.stars.balance).toBe(PET_WELCOME_STARS - 15)
+    expect(v.stars.balance).toBe(PET_WELCOME_STARS + 200 - 150)
     expect(v.owned).toEqual(['bow'])
     expect(v.pet?.wearing).toEqual(['bow'])
     expect(() => buyItem(db, 'bow', 4, NOW)).toThrow()
@@ -266,7 +267,7 @@ describe('the wardrobe', () => {
   it('swaps what is in the same place, and keeps the rest on', () => {
     const { db, card } = setup()
     adoptPet(db, 'milk', 'Bubo', ADOPTED)
-    getRich(db, card)
+    getRich(db, card, 1500)
     for (const id of ['beanie', 'glasses', 'bow', 'umbrella', 'strawhat'] as const) {
       buyItem(db, id, 4, NOW)
     }
@@ -277,7 +278,7 @@ describe('the wardrobe', () => {
   it('wears exactly what it is told, of its own things, one to a place', () => {
     const { db, card } = setup()
     adoptPet(db, 'milk', 'Bubo', ADOPTED)
-    getRich(db, card)
+    getRich(db, card, 1000)
     for (const id of PET_SETS.home) buyItem(db, id, 4, NOW)
     buyItem(db, 'starband', 4, NOW)
     wearItems(db, [...PET_SETS.home])
@@ -299,10 +300,10 @@ describe('the wardrobe', () => {
   it('never shows a negative balance after undone answers, and stops buying then', () => {
     const { db, card } = setup()
     adoptPet(db, 'milk', 'Bubo', ADOPTED)
-    for (let i = 0; i < 10; i++) log(db, card, NOW - HOUR + i, 'correct')
-    buyItem(db, 'bow', 4, NOW) // 30 - 15 = 15
+    getRich(db, card, 280)
+    buyItem(db, 'bow', 4, NOW) // 300 - 150 = 150
     buyItem(db, 'cushion', 4, NOW) // 0
-    db.exec('DELETE FROM review_logs') // the ten answers undone
+    db.exec('DELETE FROM review_logs') // the answers undone
     expect(view(db).stars.balance).toBe(0)
     expect(() => buyItem(db, 'beanie', 4, NOW)).toThrow()
   })

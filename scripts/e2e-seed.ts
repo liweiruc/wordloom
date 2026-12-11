@@ -5,6 +5,7 @@ import { readFileSync } from 'fs'
 import { join, resolve } from 'path'
 import { openDatabase, type DB } from '../src/main/db/connection'
 import { DEFAULT_SETTINGS } from '../src/main/db/settings'
+import { adoptPet, petView } from '../src/main/fun/pet'
 import { commitImport } from '../src/main/import/commit'
 import { parseDictExport, splitLines } from '../src/main/import/parsers'
 import { saveEnrichment } from '../src/main/library/words'
@@ -254,5 +255,31 @@ export function seed(file: string): void {
   commitImport(db, { listName: '示例', sourceFile: null, items: [{ headword: 'serendipity' }] })
   // A word looked up before, whose saved entry 查词 can show and add without a key.
   saveLookup(db, synthetic('wanderlust', 2), 'seed')
+  db.close()
+}
+
+/**
+ * Gives the seeded database a pet, as someone moving from Windows would bring along: adopted
+ * some 250 right answers ago, so it has a few hundred stars, enough for a bow but not a cape.
+ * Returns its stars.
+ */
+export function bringPet(file: string, name: string): number {
+  const db = openDatabase(file)
+  const { at } = db
+    .prepare(
+      `SELECT reviewed_at AS at FROM review_logs WHERE outcome = 'correct'
+       ORDER BY reviewed_at DESC LIMIT 1 OFFSET 249`
+    )
+    .get() as { at: number }
+  adoptPet(db, 'milk', name, at)
+  const { balance } = petView(db, DEFAULT_SETTINGS.study.dayStartHour, Date.now()).stars
+  db.close()
+  return balance
+}
+
+/** Moves a pet adopted in the app back to before the seeded study, which then pays for things. */
+export function backdatePet(file: string): void {
+  const db = openDatabase(file)
+  db.prepare('UPDATE pet SET created_at = 0').run()
   db.close()
 }

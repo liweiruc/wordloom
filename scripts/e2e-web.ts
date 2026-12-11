@@ -2,7 +2,7 @@
 //   npm run e2e:web -- [screenshot-dir]
 // Serves dist-web under /wordloom/, as GitHub Pages does, and drives it in Microsoft Edge at
 // iPad sizes: restores a database written the way the Windows app writes it through 设置 →
-// 从文件恢复, adopts the pet and dresses it, studies, imports a GBK file and pastes an entry, looks a word up, backs up and
+// 从文件恢复, with the pet adopted there, dresses the pet, studies, imports a GBK file and pastes an entry, looks a word up, backs up and
 // restores, exports, reloads offline, opens a second tab, and checks that the API key never
 // reaches an export.
 /// <reference lib="dom" />
@@ -16,7 +16,7 @@ import { openDatabase } from '../src/main/db/connection'
 import type { WordloomApi } from '../src/shared/api'
 import { GIFT_STARS, type PetView } from '../src/shared/types'
 import { petDrawn } from './e2e-pet'
-import { CHAT_ENTRIES, chatReply, seed } from './e2e-seed'
+import { bringPet, CHAT_ENTRIES, chatReply, seed } from './e2e-seed'
 
 // The API the web app's bridge puts on window. page.evaluate callbacks run inside the page,
 // so each one reaches it through window itself; only this type crosses over.
@@ -76,6 +76,7 @@ async function main(): Promise<void> {
   // What someone moving to the iPad brings along: a database from the Windows app.
   const seeded = join(work, 'wordloom-seeded.db')
   seed(seeded)
+  const petStars = bringPet(seeded, '团团')
   const seededWords = countWords(seeded)
   console.log('seeded', seededWords, 'words in', seeded)
 
@@ -115,27 +116,25 @@ async function main(): Promise<void> {
     await page.waitForSelector('text=/开始学习|继续学习/')
     await shot(page, '02-today')
 
-    // ---- the pet: adopt one, try a bow on and spend the welcome stars on it ----
-    await page.getByRole('link', { name: '领养一只泡泡团子' }).click()
-    await page.getByRole('heading', { name: '领养一只泡泡团子' }).waitFor()
-    check(await petDrawn(page, 'Bubo'), 'the pet to adopt was not drawn')
-    await page.getByRole('button', { name: '浅蓝' }).click()
-    await shot(page, '02a-adopt')
-    await page.getByLabel('名字').fill('团团')
-    await page.getByRole('button', { name: '领养', exact: true }).click()
+    // ---- the pet, brought along: paint it, try a cape on and spend its stars on a bow ----
+    await page.getByRole('link', { name: '衣橱', exact: true }).click()
     await page.getByRole('heading', { name: '团团的衣橱' }).waitFor()
+    check(await petDrawn(page, '团团'), 'the pet that came along was not drawn')
+    check((await getPet(page)).stars.balance === petStars, 'the pet lost its stars on the way')
+    await page.getByRole('button', { name: '浅蓝' }).click()
+    await shot(page, '02a-paint')
     await page.getByRole('button', { name: /薄星云披风/ }).click()
-    await page.getByRole('button', { name: '还差 50 颗星星' }).waitFor()
+    await page.getByRole('button', { name: `还差 ${700 - petStars} 颗星星` }).waitFor()
     await page.waitForTimeout(900)
     await shot(page, '02b-try-on')
     await page.getByRole('button', { name: /小蝴蝶结/ }).click()
-    await page.getByRole('button', { name: '15 颗星星买下' }).click()
+    await page.getByRole('button', { name: '150 颗星星买下' }).click()
     await page.waitForSelector('text=谢谢你！已经放进衣橱了。')
     const bought = await getPet(page)
     check(
       bought.pet?.tone === 'sky' &&
         bought.pet.wearing.join() === 'bow' &&
-        bought.stars.balance === 5,
+        bought.stars.balance === petStars - 150,
       `the bow was not bought and worn: ${JSON.stringify(bought)}`
     )
     await page.getByRole('button', { name: /我的衣橱/ }).click()
@@ -217,7 +216,10 @@ async function main(): Promise<void> {
       return shown
     }
     const before = await getPet(page)
-    check(before.stars.balance >= 5 + answered + 1, 'the right answers brought too few stars')
+    check(
+      before.stars.balance >= petStars - 150 + answered + 1,
+      'the right answers brought too few stars'
+    )
     await page.waitForSelector('text=这一轮完成了')
     check(await keepStickers(), 'studying earned no stickers')
     await page.getByRole('button', { name: '打开今天的礼物' }).waitFor()
